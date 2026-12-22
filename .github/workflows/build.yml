@@ -59,8 +59,8 @@ jobs:
   build:
     name: Build on Linux (release)
     needs: [changes]
-    # pull requests that only touch Markdown files skip the build
-    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
+    # Only pull requests that touch nothing but Markdown files skip the build. It runs if the detection itself fails.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-26.04
     # Without a vcpkg cache, configuring dune-gdt takes about 40 minutes.
     timeout-minutes: 180
@@ -71,6 +71,9 @@ jobs:
       CCACHE_MAXSIZE: "1G"
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      # AVX2 and FMA, available on all hosted runners: the tests spend their time in Eigen's SparseLU, which gets about a
+      # quarter faster. dune-gdt and this module have to agree, Eigen's alignment (and thereby its ABI) depends on it.
+      ARCH_FLAGS: -march=x86-64-v3
       # dune-gdt's CI caches nothing from vcpkg, because restored *install trees* were repeatedly corrupted. This is
       # vcpkg's own binary cache instead: one archive per package, looked up by ABI hash. The install tree itself is
       # always created from scratch.
@@ -145,7 +148,8 @@ jobs:
       working-directory: dune-gdt
       run: |
         ccache --zero-stats
-        cmake --preset=release -DVCPKG_HOST_TRIPLET=x64-linux-shared -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+        cmake --preset=release -DVCPKG_HOST_TRIPLET=x64-linux-shared -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+          -DCMAKE_CXX_FLAGS="${ARCH_FLAGS}"
 
     - name: Save vcpkg binary cache
       # right away, so that a failure further down does not cost the dependency build again
@@ -163,7 +167,7 @@ jobs:
 
     - name: Configure
       working-directory: dune-ldg-ns
-      run: cmake --preset=release
+      run: cmake --preset=release -DCMAKE_CXX_FLAGS="${ARCH_FLAGS}"
 
     - name: Build
       working-directory: dune-ldg-ns
@@ -205,19 +209,18 @@ jobs:
     steps:
     - name: Decide gate result
       env:
-        CHANGES: ${{ needs.changes.result }}
         CODE: ${{ needs.changes.outputs.code }}
         PRE_COMMIT: ${{ needs.pre-commit.result }}
         BUILD: ${{ needs.build.result }}
         EVENT: ${{ github.event_name }}
       run: |
-        echo "changes: ${CHANGES} (code: ${CODE}), pre-commit: ${PRE_COMMIT}, build: ${BUILD}"
+        echo "code changes: ${CODE:-unknown}, pre-commit: ${PRE_COMMIT}, build: ${BUILD}"
         # only pull requests without code changes may skip the build
         expected_build=success
         if [[ "${EVENT}" == "pull_request" && "${CODE}" == "false" ]]; then
           expected_build=skipped
         fi
-        if [[ "${CHANGES}" != "success" || "${PRE_COMMIT}" != "success" || "${BUILD}" != "${expected_build}" ]]; then
+        if [[ "${PRE_COMMIT}" != "success" || "${BUILD}" != "${expected_build}" ]]; then
           echo "::error::a required job did not succeed"
           exit 1
         fi
