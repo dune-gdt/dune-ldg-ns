@@ -17,6 +17,30 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect changed paths
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Filter paths
+      id: filter
+      uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+      with:
+        # the default quantifier ignores the negated patterns
+        predicate-quantifier: some-with-excludes
+        filters: |
+          code:
+            - '**'
+            - '!**/*.md'
+
   pre-commit:
     name: pre-commit
     runs-on: ubuntu-26.04
@@ -34,6 +58,9 @@ jobs:
 
   build:
     name: Build on Linux (release)
+    needs: [changes]
+    # pull requests that only touch Markdown files skip the build
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-26.04
     # Without a vcpkg cache, configuring dune-gdt takes about 40 minutes.
     timeout-minutes: 180
@@ -97,7 +124,8 @@ jobs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .vcpkg-cache
-        key: ${{ runner.os }}-vcpkg-${{ steps.pin.outputs.toolchain }}-${{ steps.pin.outputs.dune_gdt }}
+        # change the suffix along with the vcpkg options of "Configure dune-gdt"
+        key: ${{ runner.os }}-vcpkg-${{ steps.pin.outputs.toolchain }}-${{ steps.pin.outputs.dune_gdt }}-shared-host
         restore-keys: |
           ${{ runner.os }}-vcpkg-${{ steps.pin.outputs.toolchain }}-
 
@@ -111,8 +139,13 @@ jobs:
 
     - name: Configure dune-gdt
       id: configure_dune_gdt
+      # With vcpkg's default host triplet (x64-linux), openblas, suitesparse-graphblas and gmp are built a second time as
+      # their own host tools, which takes 10 minutes. Scanning for C++20 modules is
+      # wasted work, there are none.
       working-directory: dune-gdt
-      run: cmake --preset=release
+      run: |
+        ccache --zero-stats
+        cmake --preset=release -DVCPKG_HOST_TRIPLET=x64-linux-shared -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
 
     - name: Save vcpkg binary cache
       # right away, so that a failure further down does not cost the dependency build again
@@ -123,10 +156,10 @@ jobs:
         key: ${{ steps.vcpkg_cache.outputs.cache-primary-key }}
 
     - name: Build dune-gdt
-      # The default target holds only the libraries, no tests or Python bindings. The template-heavy translation units
-      # need ~2 GB each, hence the -j limit on the 16 GB runner (here and below).
+      # Only the libraries this module links, the default target also has Python test modules. The template-heavy
+      # translation units need ~2 GB each, hence the -j limit on the 16 GB runner (here and below).
       working-directory: dune-gdt
-      run: cmake --build --preset=release -- -j "$(nproc --ignore=1)"
+      run: cmake --build --preset=release --target dunext gtest_dune_xt -- -j "$(nproc --ignore=1)"
 
     - name: Configure
       working-directory: dune-ldg-ns
@@ -134,7 +167,9 @@ jobs:
 
     - name: Build
       working-directory: dune-ldg-ns
-      run: cmake --build --preset=release -- -j "$(nproc --ignore=1)"
+      run: |
+        cmake --build --preset=release -- -j "$(nproc --ignore=1)"
+        ccache --show-stats
 
     - name: Test
       working-directory: dune-ldg-ns
@@ -166,16 +201,23 @@ jobs:
     runs-on: ubuntu-26.04
     permissions: {}
     if: always()
-    needs: [pre-commit, build]
+    needs: [changes, pre-commit, build]
     steps:
     - name: Decide gate result
       env:
-        RESULTS: ${{ join(needs.*.result, ' ') }}
+        CHANGES: ${{ needs.changes.result }}
+        CODE: ${{ needs.changes.outputs.code }}
+        PRE_COMMIT: ${{ needs.pre-commit.result }}
+        BUILD: ${{ needs.build.result }}
+        EVENT: ${{ github.event_name }}
       run: |
-        echo "needed job results: ${RESULTS}"
-        for r in ${RESULTS}; do
-          if [[ "${r}" != "success" ]]; then
-            echo "::error::a required job ended with result '${r}'"
-            exit 1
-          fi
-        done
+        echo "changes: ${CHANGES} (code: ${CODE}), pre-commit: ${PRE_COMMIT}, build: ${BUILD}"
+        # only pull requests without code changes may skip the build
+        expected_build=success
+        if [[ "${EVENT}" == "pull_request" && "${CODE}" == "false" ]]; then
+          expected_build=skipped
+        fi
+        if [[ "${CHANGES}" != "success" || "${PRE_COMMIT}" != "success" || "${BUILD}" != "${expected_build}" ]]; then
+          echo "::error::a required job did not succeed"
+          exit 1
+        fi

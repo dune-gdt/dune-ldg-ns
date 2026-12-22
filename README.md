@@ -58,7 +58,7 @@ export DUNE_GDT_DIR=$PWD/dune-gdt DUNE_GDT_PRESET=release
 cd dune-ldg-ns
 cmake --preset=release
 cmake --build --preset=release
-ctest --preset=release
+ctest --preset=release --parallel 4
 ```
 
 All validation numbers above come from the standalone build below.

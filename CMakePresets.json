@@ -15,6 +15,7 @@
         "CMAKE_CXX_STANDARD": "20",
         "CMAKE_CXX_STANDARD_REQUIRED": "ON",
         "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CMAKE_CXX_SCAN_FOR_MODULES": "OFF",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "CMAKE_DISABLE_FIND_PACKAGE_MPI": "TRUE",
         "CMAKE_TOOLCHAIN_FILE": "$env{DUNE_GDT_DIR}/.vcpkg-root/scripts/buildsystems/vcpkg.cmake",
