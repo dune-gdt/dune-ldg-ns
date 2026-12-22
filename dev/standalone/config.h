@@ -1,4 +1,5 @@
-/* Hand-written config.h for the standalone development build (see CMakeLists.txt), NOT used by the DUNE module build. */
+/* Hand-written config.h for the standalone development build (see CMakeLists.txt), NOT used by the DUNE module build.
+ */
 #ifndef DUNE_LDG_NS_STANDALONE_CONFIG_H
 #define DUNE_LDG_NS_STANDALONE_CONFIG_H
 #define HAVE_DUNE_COMMON 1
@@ -42,7 +43,7 @@
 #define HAVE_SUPERLU 0
 #define ENABLE_UMFPACK 0
 #ifndef HAVE_UMFPACK
-#define HAVE_UMFPACK 0
+#  define HAVE_UMFPACK 0
 #endif
 #define HAVE_SUITESPARSE_UMFPACK 0
 #define ENABLE_BOOST 0

@@ -20,7 +20,7 @@
         "CMAKE_TOOLCHAIN_FILE": "$env{DUNE_GDT_DIR}/.vcpkg-root/scripts/buildsystems/vcpkg.cmake",
         "VCPKG_MANIFEST_MODE": "OFF",
         "VCPKG_INSTALLED_DIR": "$env{DUNE_GDT_DIR}/build/$env{DUNE_GDT_PRESET}/vcpkg_installed",
-        "VCPKG_TARGET_TRIPLET": "x64-linux",
+        "VCPKG_TARGET_TRIPLET": "x64-linux-shared",
         "dune-gdt_DIR": "$env{DUNE_GDT_DIR}/build/$env{DUNE_GDT_PRESET}"
       }
     },
