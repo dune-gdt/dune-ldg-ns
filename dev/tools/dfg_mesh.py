@@ -11,6 +11,7 @@
 Use grids/dfg-cylinder-2d.geo with gmsh for anything quantitative. Requires numpy and scipy.
     python3 dfg_mesh.py --h 0.04 --hc 0.01 -o dfg-coarse.msh
 """
+
 import argparse
 
 import numpy as np
@@ -23,12 +24,19 @@ def size_field(x, y, h, hc):
     d = np.hypot(x - CX, y - CY) - R
     wake = (x > CX) & (x < 1.0) & (np.abs(y - CY) < 0.1)
     s = np.minimum(h, hc + 0.5 * d)
-    return np.where(wake, np.minimum(s, 2.5 * hc + 0.3 * np.maximum(x - CX - R, 0.0)), s)
+    return np.where(
+        wake, np.minimum(s, 2.5 * hc + 0.3 * np.maximum(x - CX - R, 0.0)), s
+    )
 
 
 def boundary_points(h, hc):
     pts = []
-    for (x0, y0), (x1, y1) in [((0, 0), (L, 0)), ((L, 0), (L, H)), ((L, H), (0, H)), ((0, H), (0, 0))]:
+    for (x0, y0), (x1, y1) in [
+        ((0, 0), (L, 0)),
+        ((L, 0), (L, H)),
+        ((L, H), (0, H)),
+        ((0, H), (0, 0)),
+    ]:
         length = np.hypot(x1 - x0, y1 - y0)
         n = max(int(np.ceil(length / h)), 1)
         for t in np.linspace(0, 1, n, endpoint=False):
@@ -49,7 +57,11 @@ def interior_points(h, hc, rng):
             if rng.random() < (hc / s) ** 2:
                 px = x + 0.2 * s * (rng.random() - 0.5)
                 py = y + 0.2 * s * (rng.random() - 0.5)
-                if 0 < px < L and 0 < py < H and np.hypot(px - CX, py - CY) > R + 0.5 * s:
+                if (
+                    0 < px < L
+                    and 0 < py < H
+                    and np.hypot(px - CX, py - CY) > R + 0.5 * s
+                ):
                     pts.append((px, py))
             x += hc
     return np.array(pts)
@@ -63,7 +75,9 @@ def main():
     parser.add_argument("-o", "--output", default="dfg-coarse.msh")
     args = parser.parse_args()
     rng = np.random.default_rng(args.seed)
-    pts = np.vstack([boundary_points(args.h, args.hc), interior_points(args.h, args.hc, rng)])
+    pts = np.vstack(
+        [boundary_points(args.h, args.hc), interior_points(args.h, args.hc, rng)]
+    )
     tri = Delaunay(pts)
     cells = []
     for simplex in tri.simplices:
@@ -83,7 +97,9 @@ def main():
             f.write("%d %.16g %.16g 0\n" % (index[old], pts[old][0], pts[old][1]))
         f.write("$EndNodes\n$Elements\n%d\n" % len(cells))
         for k, c in enumerate(cells):
-            f.write("%d 2 2 1 1 %d %d %d\n" % (k + 1, index[c[0]], index[c[1]], index[c[2]]))
+            f.write(
+                "%d 2 2 1 1 %d %d %d\n" % (k + 1, index[c[0]], index[c[1]], index[c[2]])
+            )
         f.write("$EndElements\n")
     print("%s: %d vertices, %d triangles" % (args.output, len(used), len(cells)))
 

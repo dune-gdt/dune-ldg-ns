@@ -1,0 +1,47 @@
+---
+# See https://pre-commit.com for more information. Hooks and pins follow dune-gdt.
+repos:
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
+  hooks:
+  - id: trailing-whitespace
+  - id: check-yaml
+    args: [--allow-multiple-documents]
+  - id: check-added-large-files
+  - id: debug-statements
+- repo: https://github.com/pre-commit/mirrors-clang-format
+  rev: 'ce4bd7270237e95464b37d808b942f02785192c4' # frozen: v23.1.5
+  hooks:
+  - id: clang-format
+    types_or: [c++, c]
+- repo: https://github.com/google/yamlfmt
+  rev: b5ca1890231d5e1e5181fef75a1be609d1e25029 # frozen: v0.21.0
+  hooks:
+  - id: yamlfmt
+    exclude: ".clang-format"
+- repo: https://github.com/astral-sh/ruff-pre-commit
+  rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # frozen: v0.17.6
+  hooks:
+  - id: ruff
+  - id: ruff-format
+- repo: https://github.com/cheshirekow/cmake-format-precommit
+  rev: 'e2c2116d86a80e72e7146a06e68b7c228afc6319' # frozen: v0.6.13
+  hooks:
+  - id: cmake-format
+    additional_dependencies: [pyyaml>=5.1]
+    exclude: "config.h.cmake"
+    args: ["-i", "--config-files=.cmake_format.py"]
+  - id: cmake-lint
+    additional_dependencies: [pyyaml>=5.1]
+    exclude: "config.h.cmake"
+    args: ["--config-files=.cmake_format.py"]
+- repo: https://github.com/python-jsonschema/check-jsonschema
+  rev: 39478bf2c099a58683d3f1aedf675105318b078d # frozen: 0.39.0
+  hooks:
+  - id: check-github-workflows
+  - id: check-dependabot
+- repo: https://github.com/Mateusz-Grzelinski/actionlint-py
+  rev: 357f7eec6dec49bf7693dc0dbec30212226d5492 # frozen: v1.7.12.25
+  hooks:
+  - id: actionlint
+    additional_dependencies: [pyflakes>=3.0.1, shellcheck-py>=0.9.0.5]

@@ -31,6 +31,7 @@ dune/ldg-ns/        headers (integrands, operator, saddle point solver, time ste
 test/               gtest binaries: fstheta_coefficients, kovasznay, taylor_green
 src/                ldg_ns_dfg_cylinder (+ dfg_2d_2.ini, dfg_2d_3.ini)
 grids/              dfg-cylinder-2d.geo (gmsh)
+.github/            CI workflows, pinned dune-gdt commit
 doc/design.md       design spec
 dev/standalone/     standalone development build (no vcpkg), see below
 dev/tools/          dfg_mesh.py (crude DFG mesh without gmsh, smoke tests only)
@@ -39,12 +40,16 @@ dev/tools/          dfg_mesh.py (crude DFG mesh without gmsh, smoke tests only)
 ## Building as a DUNE module (on top of a dune-gdt build)
 
 dune-gdt `main` builds with CMake presets and vcpkg (see its `AGENTS.md`). Build dune-gdt first, then point this module
-at that build tree and reuse dune-gdt's vcpkg installation:
+at that build tree and reuse dune-gdt's vcpkg installation. [`.github/dune-gdt-ref`](.github/dune-gdt-ref) holds the
+dune-gdt commit that CI builds against:
 
 ```bash
-# 1. dune-gdt (pinned: main @ 98478081fd85b5fa9003c581497b2fc5094f1df7)
-git clone https://github.com/dune-gdt/dune-gdt.git && cd dune-gdt
-git checkout 98478081fd85b5fa9003c581497b2fc5094f1df7
+git clone https://github.com/dune-gdt/dune-ldg-ns.git
+git clone https://github.com/dune-gdt/dune-gdt.git
+
+# 1. dune-gdt
+cd dune-gdt
+git checkout "$(cat ../dune-ldg-ns/.github/dune-gdt-ref)"
 cmake --preset=release && cmake --build --preset=release -- -j"$(( $(nproc) - 1 ))"
 cd ..
 
@@ -56,10 +61,13 @@ cmake --build --preset=release
 ctest --preset=release
 ```
 
-> **Not yet verified.** The module build (`CMakeLists.txt`, `CMakePresets.json`, `dune.module`) follows the standard
-> `dune_project()` conventions. It could not be exercised in the development environment, because vcpkg's download
-> mirrors were not reachable there. Expect small adjustments, such as how `dune-gdt_DIR` / `dune-xt` targets are found
-> from the dune-gdt build tree. All numbers above come from the standalone build.
+All validation numbers above come from the standalone build below.
+
+## CI
+
+`.github/workflows/build.yml` runs the steps above and `pre-commit` on every pull request and push to `main`. Its
+`CI gate` job is the one check that branch protection should require. To move to a newer dune-gdt, change
+`.github/dune-gdt-ref`.
 
 ## Standalone development build
 
