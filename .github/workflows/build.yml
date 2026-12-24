@@ -143,13 +143,13 @@ jobs:
     - name: Configure dune-gdt
       id: configure_dune_gdt
       # With vcpkg's default host triplet (x64-linux), openblas, suitesparse-graphblas and gmp are built a second time as
-      # their own host tools, which takes 10 minutes. Scanning for C++20 modules is
-      # wasted work, there are none.
+      # their own host tools, which takes 10 minutes. Scanning for C++20 modules is wasted work, there are none. UMFPACK
+      # is optional in dune-gdt, "alberta;uggrid" are the features its preset enables.
       working-directory: dune-gdt
       run: |
         ccache --zero-stats
         cmake --preset=release -DVCPKG_HOST_TRIPLET=x64-linux-shared -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
-          -DCMAKE_CXX_FLAGS="${ARCH_FLAGS}"
+          -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;umfpack" -DCMAKE_CXX_FLAGS="${ARCH_FLAGS}"
 
     - name: Save vcpkg binary cache
       # right away, so that a failure further down does not cost the dependency build again

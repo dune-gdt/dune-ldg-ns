@@ -63,6 +63,11 @@ KovasznayResult run_kovasznay(const int k, const unsigned int num_elements)
   LdgNavierStokesOperator<GV> op(grid_view, problem.boundary_info(), problem.viscosity(), options);
   TimeStepperOptions stepper_options;
   stepper_options.linear_solver.mean_pressure_constraint = true;
+#if HAVE_SUITESPARSE_UMFPACK
+  // about four times faster than SparseLU on the finest Q2/Q1 grid; Q1/Q0 keeps the default to cover both solvers
+  if (k > 1)
+    stepper_options.linear_solver.type = "umfpack";
+#endif
   stepper_options.picard_tolerance = 1e-11;
   stepper_options.max_picard_iterations = 50;
   NavierStokesTimeStepper<GV> stepper(op, problem.force_function(), problem.dirichlet_function(), stepper_options);
