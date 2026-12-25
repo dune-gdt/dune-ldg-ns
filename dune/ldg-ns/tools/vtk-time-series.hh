@@ -84,7 +84,7 @@ public:
   /**
    * \brief Writes all functions added since the last write().
    *
-   * If this throws, the time is not part of the collection and the functions are dropped.
+   * If this throws, the collection stays as it was before and the functions are dropped.
    */
   void write(const double time)
   {
@@ -101,22 +101,34 @@ public:
     writer_.clear();
     // readers resolve the file names relative to the collection
     datasets_.emplace_back(time, std::filesystem::path(file).filename().string());
-    if (grid_view_.comm().rank() == 0)
+    if (grid_view_.comm().rank() != 0)
+      return;
+    try {
       write_collection();
+    } catch (...) {
+      datasets_.pop_back();
+      throw;
+    }
   } // ... write(...)
 
 private:
   void write_collection() const
   {
+    // replace the previous collection only once the new one is complete
+    const auto path = directory_ / (name_ + ".pvd");
+    auto temporary_path = path;
+    temporary_path += ".tmp";
     std::ofstream pvd;
     pvd.exceptions(std::ios_base::badbit | std::ios_base::failbit);
-    pvd.open(directory_ / (name_ + ".pvd"));
+    pvd.open(temporary_path);
     pvd << std::setprecision(12) << "<?xml version=\"1.0\"?>\n"
         << "<VTKFile type=\"Collection\" version=\"0.1\" byte_order=\"" << VTK::getEndiannessString() << "\">\n"
         << "<Collection>\n";
     for (const auto& [time, file] : datasets_)
       pvd << "<DataSet timestep=\"" << time << "\" group=\"\" part=\"0\" name=\"\" file=\"" << file << "\"/>\n";
     pvd << "</Collection>\n</VTKFile>\n";
+    pvd.close(); // the destructor would swallow errors
+    std::filesystem::rename(temporary_path, path);
   }
 
   const GV grid_view_;

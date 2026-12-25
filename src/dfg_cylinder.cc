@@ -68,6 +68,7 @@ void run(const ParameterTree& config)
   NavierStokesTimeStepper<GV> stepper(op, problem.force_function(), problem.dirichlet_function(), stepper_options);
   const double K = config.get("timestepping.dt", 0.01);
   const double t_end = config.get("timestepping.t_end", problem.end_time());
+  const auto num_steps = num_time_steps(t_end, K);
   stepper.initialize(
       op.l2_projection(ProblemType::to_grid_function(problem.initial_velocity(), "u0"), XT::Common::Parameter("t", 0.)),
       0.);
@@ -83,7 +84,6 @@ void run(const ParameterTree& config)
   const FieldVector<double, 2> a2{0.25, 0.2};
   const size_t vtk_every = config.get("output.vtk_every", 0);
   VtkTimeSeries<GV> vtk(grid_view, config.get<std::string>("output.vtk_name", problem.name()));
-  const auto num_steps = num_time_steps(t_end, K);
   for (size_t n = 1; n <= num_steps; ++n) {
     stepper.step(K);
     const double t = stepper.time();
