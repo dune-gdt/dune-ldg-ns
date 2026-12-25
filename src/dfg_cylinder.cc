@@ -11,7 +11,8 @@
  * DFG benchmarks 2D-2 / 2D-3 (flow around a cylinder) with LDG in space and FS-theta in time.
  *
  * Usage: ldg_ns_dfg_cylinder <config.ini> [-key value ...]
- * Writes one CSV line per macro time step: t, c_D, c_L, Delta p (and Picard iterations).
+ * Writes one CSV line per macro time step: t, c_D, c_L, Delta p (and Picard iterations). With output.vtk_every = n > 0,
+ * velocity and pressure of every n-th step are written as a VTK time series (open the .pvd file in ParaView).
  */
 #include "config.h"
 
@@ -34,6 +35,7 @@
 #include <dune/ldg-ns/operators/ldg-navier-stokes.hh>
 #include <dune/ldg-ns/testcases/dfg-cylinder.hh>
 #include <dune/ldg-ns/timestepping/fractional-step-theta.hh>
+#include <dune/ldg-ns/tools/vtk-time-series.hh>
 
 using namespace Dune;
 using namespace Dune::GDT::NavierStokes;
@@ -102,6 +104,7 @@ int main(int argc, char** argv)
     const FieldVector<double, 2> a1{0.15, 0.2};
     const FieldVector<double, 2> a2{0.25, 0.2};
     const size_t vtk_every = config.get("output.vtk_every", 0);
+    VtkTimeSeries<GV> vtk(grid_view, config.get<std::string>("output.vtk_name", problem.name()));
     const auto num_steps = static_cast<size_t>(std::llround(t_end / K));
     for (size_t n = 1; n <= num_steps; ++n) {
       stepper.step(K);
@@ -119,8 +122,9 @@ int main(int argc, char** argv)
                     << ", dp = " << delta_p << " (" << stepper.last_picard_iterations() << " Picard its)" << std::endl;
       if (vtk_every > 0 && n % vtk_every == 0) {
         const auto u_h = op.make_velocity_function(stepper.velocity());
-        visualize(u_h, problem.name() + "_velocity_" + std::to_string(n));
-        visualize(p_h, problem.name() + "_pressure_" + std::to_string(n));
+        vtk.add(u_h, "velocity");
+        vtk.add(p_h, "pressure");
+        vtk.write(t);
       }
     }
   } catch (Dune::Exception& e) {

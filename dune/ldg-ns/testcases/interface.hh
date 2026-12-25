@@ -44,6 +44,7 @@ public:
   using DomainType = FieldVector<double, d>;
   using VelocityValueType = FieldVector<double, d>;
   using VectorGridFunctionType = XT::Functions::GridFunction<E, d>;
+  using ScalarGridFunctionType = XT::Functions::GridFunction<E, 1>;
   using VectorLambdaType = std::function<VelocityValueType(const DomainType&, double)>;
   using ScalarLambdaType = std::function<double(const DomainType&, double)>;
   using BoundaryInfoType = CenterBasedBoundaryInfo<I>;
@@ -104,6 +105,23 @@ public:
   VectorGridFunctionType dirichlet_function() const
   {
     return to_grid_function(dirichlet(), name() + "_dirichlet");
+  }
+
+  VectorGridFunctionType exact_velocity_function() const
+  {
+    return to_grid_function(exact_velocity(), name() + "_exact_velocity");
+  }
+
+  ScalarGridFunctionType exact_pressure_function(const int order = 6) const
+  {
+    using FunctionType = XT::Functions::GenericFunction<d, 1>;
+    return ScalarGridFunctionType(FunctionType(
+        order,
+        [func = exact_pressure()](const auto& x, const auto& param) {
+          return typename FunctionType::RangeReturnType(func(x, param.get("t").at(0)));
+        },
+        name() + "_exact_pressure",
+        XT::Common::ParameterType("t", 1)));
   }
 
   /// \}
