@@ -321,7 +321,8 @@ unresolved, as expected at $h=0.5$), $\|Bu-g_B\|=1.4\cdot10^{-15}$, ≤ 8 Picard
 
 **Extended convergence tests** (`test_extended_convergence`, see §5.4). These runs used the standalone build with UMFPACK and
 the dune-gdt commit in `.github/dune-gdt-ref`. For the triangles, $h$ is relative to the coarse grid. $p$ is the multiplier in
-the steady cases and the recovered pressure for Taylor–Green.
+the steady cases and the recovered pressure for Taylor–Green. Its error is measured up to a constant, i.e. after subtracting
+the mean values, except in the outflow case, where the boundary condition fixes $p$ and the plain $L^2$ norm is used.
 
 | study | $k$ | $h$ | $\|u-u_h\|/\|u\|$ | EOC | $\|p-p_h\|$ | EOC |
 |---|---|---|---|---|---|---|
