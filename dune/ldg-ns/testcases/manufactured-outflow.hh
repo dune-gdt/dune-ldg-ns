@@ -14,9 +14,7 @@
 
 #include <dune/ldg-ns/testcases/interface.hh>
 
-namespace Dune {
-namespace GDT {
-namespace NavierStokes {
+namespace Dune::GDT::NavierStokes {
 
 
 /**
@@ -45,7 +43,6 @@ public:
 
   explicit ManufacturedOutflowProblem(const double viscosity = 0.05)
     : nu_(viscosity)
-    , boundary_info_([](const auto& x) { return x[0] > 1. - 1e-10 ? BoundaryKind::outflow : BoundaryKind::dirichlet; })
   {
   }
 
@@ -151,12 +148,11 @@ private:
   static constexpr double c = 0.5;
 
   const double nu_;
-  const BoundaryInfoType boundary_info_;
+  const BoundaryInfoType boundary_info_{
+      [](const auto& x) { return x[0] > 1. - 1e-10 ? BoundaryKind::outflow : BoundaryKind::dirichlet; }};
 }; // class ManufacturedOutflowProblem
 
 
-} // namespace NavierStokes
-} // namespace GDT
-} // namespace Dune
+} // namespace Dune::GDT::NavierStokes
 
 #endif // DUNE_LDG_NS_TESTCASES_MANUFACTURED_OUTFLOW_HH

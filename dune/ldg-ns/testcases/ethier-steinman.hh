@@ -14,9 +14,7 @@
 
 #include <dune/ldg-ns/testcases/interface.hh>
 
-namespace Dune {
-namespace GDT {
-namespace NavierStokes {
+namespace Dune::GDT::NavierStokes {
 
 
 /**
@@ -47,7 +45,6 @@ public:
 
   explicit SteadyEthierSteinmanProblem(const double viscosity = 1.)
     : nu_(viscosity)
-    , boundary_info_([](const auto& /*x*/) { return BoundaryKind::dirichlet; })
   {
   }
 
@@ -133,12 +130,10 @@ private:
   }
 
   const double nu_;
-  const BoundaryInfoType boundary_info_;
+  const BoundaryInfoType boundary_info_{[](const auto& /*x*/) { return BoundaryKind::dirichlet; }};
 }; // class SteadyEthierSteinmanProblem
 
 
-} // namespace NavierStokes
-} // namespace GDT
-} // namespace Dune
+} // namespace Dune::GDT::NavierStokes
 
 #endif // DUNE_LDG_NS_TESTCASES_ETHIER_STEINMAN_HH
