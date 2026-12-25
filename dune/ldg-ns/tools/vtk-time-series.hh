@@ -10,11 +10,17 @@
 #ifndef DUNE_LDG_NS_TOOLS_VTK_TIME_SERIES_HH
 #define DUNE_LDG_NS_TOOLS_VTK_TIME_SERIES_HH
 
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <memory>
+#include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
+#include <dune/grid/io/file/vtk/common.hh>
 #include <dune/grid/io/file/vtk/subsamplingvtkwriter.hh>
-#include <dune/grid/io/file/vtk/vtksequencewriter.hh>
 
 #include <dune/xt/common/parameter.hh>
 #include <dune/xt/functions/base/visualization.hh>
@@ -46,9 +52,13 @@ class VtkTimeSeries
   using E = XT::Grid::extract_entity_t<GV>;
 
 public:
+  /// \param path              Name of the output, may contain a directory (created if missing).
   /// \param subsampling_level Every element is refined this often in the output, to resolve higher order functions.
-  VtkTimeSeries(const GV& grid_view, const std::string& name, const int subsampling_level = 2)
-    : writer_(std::make_shared<SubsamplingVTKWriter<GV>>(grid_view, refinementLevels(subsampling_level)), name)
+  VtkTimeSeries(const GV& grid_view, const std::filesystem::path& path, const int subsampling_level = 2)
+    : grid_view_(grid_view)
+    , directory_(path.has_parent_path() ? path.parent_path() : std::filesystem::path("."))
+    , name_(path.filename().string())
+    , writer_(grid_view_, refinementLevels(subsampling_level))
   {
   }
 
@@ -71,15 +81,49 @@ public:
            const std::string& name,
            const XT::Common::Parameter& param = {}) = delete;
 
-  /// \brief Writes all functions added since the last write().
+  /**
+   * \brief Writes all functions added since the last write().
+   *
+   * If this throws, the time is not part of the collection and the functions are dropped.
+   */
   void write(const double time)
   {
-    writer_.write(time, VTK::appendedraw);
+    std::ostringstream name;
+    name << name_ << "-" << std::setfill('0') << std::setw(5) << datasets_.size();
+    std::string file;
+    try {
+      std::filesystem::create_directories(directory_);
+      file = writer_.write((directory_ / name.str()).string(), VTK::appendedraw);
+    } catch (...) {
+      writer_.clear();
+      throw;
+    }
     writer_.clear();
-  }
+    // readers resolve the file names relative to the collection
+    datasets_.emplace_back(time, std::filesystem::path(file).filename().string());
+    if (grid_view_.comm().rank() == 0)
+      write_collection();
+  } // ... write(...)
 
 private:
-  VTKSequenceWriter<GV> writer_;
+  void write_collection() const
+  {
+    std::ofstream pvd;
+    pvd.exceptions(std::ios_base::badbit | std::ios_base::failbit);
+    pvd.open(directory_ / (name_ + ".pvd"));
+    pvd << std::setprecision(12) << "<?xml version=\"1.0\"?>\n"
+        << "<VTKFile type=\"Collection\" version=\"0.1\" byte_order=\"" << VTK::getEndiannessString() << "\">\n"
+        << "<Collection>\n";
+    for (const auto& [time, file] : datasets_)
+      pvd << "<DataSet timestep=\"" << time << "\" group=\"\" part=\"0\" name=\"\" file=\"" << file << "\"/>\n";
+    pvd << "</Collection>\n</VTKFile>\n";
+  }
+
+  const GV grid_view_;
+  const std::filesystem::path directory_;
+  const std::string name_;
+  SubsamplingVTKWriter<GV> writer_;
+  std::vector<std::pair<double, std::string>> datasets_;
 }; // class VtkTimeSeries
 
 

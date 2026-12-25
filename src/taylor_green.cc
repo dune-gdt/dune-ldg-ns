@@ -77,7 +77,7 @@ void run(const ParameterTree& config)
   const auto u_function = problem.exact_velocity_function();
   const auto p_function = problem.exact_pressure_function();
   const int error_order = 2 * options.velocity_order + 4;
-  const auto num_steps = static_cast<size_t>(std::llround(t_end / K));
+  const auto num_steps = num_time_steps(t_end, K);
   for (size_t n = 0; n <= num_steps; ++n) {
     if (n > 0)
       stepper.step(K);

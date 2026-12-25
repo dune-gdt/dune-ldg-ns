@@ -14,6 +14,7 @@
 #ifndef DUNE_LDG_NS_SRC_EXAMPLE_HH
 #define DUNE_LDG_NS_SRC_EXAMPLE_HH
 
+#include <cmath>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
@@ -84,6 +85,19 @@ inline TimeStepperOptions read_time_stepper_options(const ParameterTree& config)
   options.max_picard_iterations = config.get("timestepping.max_picard_iterations", 30);
   options.linear_solver.type = config.get<std::string>("timestepping.linear_solver", "sparselu");
   return options;
+}
+
+
+/// \brief Number of time steps of size dt to reach t_end, throws if t_end is not a multiple of dt.
+inline size_t num_time_steps(const double t_end, const double dt)
+{
+  DUNE_THROW_IF(
+      !(dt > 0.) || !(t_end >= 0.), Dune::RangeError, "invalid dt = " << dt << " or t_end = " << t_end << "!");
+  const double num_steps = std::round(t_end / dt);
+  DUNE_THROW_IF(std::abs(num_steps * dt - t_end) > 1e-6 * t_end,
+                Dune::RangeError,
+                "t_end = " << t_end << " is not a multiple of dt = " << dt << "!");
+  return static_cast<size_t>(num_steps);
 }
 
 
