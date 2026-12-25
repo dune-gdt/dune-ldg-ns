@@ -265,7 +265,7 @@ dune/ldg-ns/
   timestepping/fractional-step-theta.hh  substeps, Picard, steady solver, projection, pressure recovery
   functionals/benchmark-quantities.hh    body_force (LDG flux), point_value
   testcases/{interface,taylor-green,kovasznay,dfg-cylinder,ethier-steinman,manufactured-outflow}.hh
-  tools/{block-inverse,boundary-info,errors}.hh
+  tools/{block-inverse,boundary-info,errors,vtk-time-series}.hh
 ```
 
 Design decisions:
