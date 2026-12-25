@@ -195,6 +195,8 @@ Temporal EOCs are measured against a $K/4$ reference on the same mesh, so the sp
 Re = 40, $\lambda = \mathrm{Re}/2-\sqrt{\mathrm{Re}^2/4+4\pi^2}$, $\Omega=[-0.5,1]\times[-0.5,1.5]$. This case checks spatial
 rates: $k+1$ for $u$ in $L^2$, $k$ for $p$.
 
+The regular test uses uniform rectangles, the extended one (§5.4) distorted triangles.
+
 ### 5.3 DFG 2D-2 / 2D-3 (Schäfer–Turek 1996)
 
 Channel $[0,2.2]\times[0,0.41]$ with a cylinder of radius 0.05 at $(0.2,0.2)$, $\nu=10^{-3}$, parabolic inflow with
@@ -204,7 +206,8 @@ $U_\text{mean}=1$ and $D=0.1$.
 The forces are computed from the **LDG flux** on the cylinder faces,
 $F=\int_S p\,n-\nu\hat\sigma n$ with $\nu\hat\sigma n=\nu\sigma n-\tfrac{\nu\eta}{h_F}(u-g)$ and $n$ the outer normal of the fluid domain
 (`body_force`). This is the viscous and pressure traction of the discrete momentum balance. The convective boundary
-flux $-(u\cdot n)^-(u-g)$ is omitted, because it is quadratic in the weak boundary error. $\Delta p=p(0.15,0.2)-p(0.25,0.2)$.
+flux $-(u\cdot n)^-(u-g)$ is omitted, because it is quadratic in the weak boundary error on an impermeable body
+($g\cdot n=0$). On a permeable boundary it is only linear, and `body_force` should not be used there as is. $\Delta p=p(0.15,0.2)-p(0.25,0.2)$.
 
 Reference values:
 
@@ -222,6 +225,34 @@ The grid is affine, so the cylinder is a polygon. Quantitative runs need a fine 
 (isoparametric) elements; see §8. The mesh is generated from `grids/dfg-cylinder-2d.geo` with gmsh (MSH 2.2), and
 read with `Dune::GmshReader` into `ALUGrid<2,2,simplex,conforming>`.
 
+### 5.4 Extended convergence tests (on demand)
+
+`test/extended_convergence.cc` runs grid convergence studies for $k=1,2$ that the regular tests do not cover. All errors are
+measured against exact solutions. Each study has three grid levels and checks the EOC between the last two against the
+expected order minus 0.3.
+
+| study | grid | covers | expected order ($u$, $p$) |
+|---|---|---|---|
+| `kovasznay_triangles` | distorted triangles | simplices, non-uniform grids | $k+1$, $k$ |
+| `outflow_triangles` | distorted triangles | do-nothing outflow, `body_force` | $k+1$, $k$ |
+| `ethier_steinman_3d` | cubes | fully 3D flow (§5.1 is $z$-invariant) | $k+1$, $k$ |
+| `taylor_green_fixed_time_step` | squares | spatial error of an unsteady flow, $K=0.02$ | $k+1$, $k$ |
+| `taylor_green_coupled_time_step` | squares | $h$ and $K=0.4h$ refined together | 2, $k$ |
+
+* **Distorted triangles**: a $3\times3$ grid with displaced inner vertices, cut into triangles. Every coarse triangle is split
+  into similar ones, so all levels are equally distorted.
+* **Manufactured outflow** (`ManufacturedOutflowProblem`) on $[0,1]^2$, $\nu=0.05$, $c=\tfrac12$:
+  $u=1+c\sin\pi x\sin2\pi y$, $v=-\tfrac c2\cos\pi x\,(1-\cos2\pi y)$, $p=\nu\partial_xu+\cos\tfrac{\pi x}2\cos\pi y$. It fulfills
+  $\nu\partial_nu-pn=0$ at $x=1$. The force on the impermeable wall $y=0$ is $(4\nu c,-2/\pi)$.
+* **Steady Ethier–Steinman** (`SteadyEthierSteinmanProblem`) on $[-1,1]^3$, $\nu=1$: the Beltrami flow of Ethier and Steinman
+  (1994) at $t=0$ with $a=\pi/4$, $d=\pi/2$. Since $-\Delta u=d^2u$, the force $f=\nu d^2u$ makes it steady, so there is no
+  temporal error.
+
+These tests are neither built by default nor run by CI, because they take minutes to compile. A plain `ctest` skips them,
+too. They have the label `dune-ldg-ns-extended` and the CTest configuration `Extended`. Run them with the `extended`
+presets, or in CI by starting the "Build and Test" workflow by hand with `extended_tests` checked. As nothing builds
+them regularly, API changes can break them unnoticed.
+
 ## 6. Architecture (mapping to dune-gdt)
 
 ```
@@ -233,7 +264,7 @@ dune/ldg-ns/
   solvers/saddle-point.hh          monolithic block matrix + SparseLU/UMFPACK
   timestepping/fractional-step-theta.hh  substeps, Picard, steady solver, projection, pressure recovery
   functionals/benchmark-quantities.hh    body_force (LDG flux), point_value
-  testcases/{interface,taylor-green,kovasznay,dfg-cylinder}.hh
+  testcases/{interface,taylor-green,kovasznay,dfg-cylinder,ethier-steinman,manufactured-outflow}.hh
   tools/{block-inverse,boundary-info,errors,vtk-time-series}.hh
 ```
 
@@ -288,6 +319,35 @@ $|R(-\infty)|=\beta/\alpha=1/\sqrt2$ (`test_fstheta_coefficients`), and (iv) the
 **Taylor–Green 3D** ($z$-invariant, $Q_1/Q_0$, $4^3$, $K=0.1$, $T=0.3$): relative velocity error 0.23 (spatially
 unresolved, as expected at $h=0.5$), $\|Bu-g_B\|=1.4\cdot10^{-15}$, ≤ 8 Picard iterations. This is a smoke test only.
 
+**Extended convergence tests** (`test_extended_convergence`, see §5.4). These runs used the standalone build with UMFPACK and
+the dune-gdt commit in `.github/dune-gdt-ref`. For the triangles, $h$ is relative to the coarse grid. $p$ is the multiplier in
+the steady cases and the recovered pressure for Taylor–Green. Its error is measured up to a constant, i.e. after subtracting
+the mean values, except in the outflow case, where the boundary condition fixes $p$ and the plain $L^2$ norm is used.
+
+| study | $k$ | $h$ | $\|u-u_h\|/\|u\|$ | EOC | $\|p-p_h\|$ | EOC |
+|---|---|---|---|---|---|---|
+| Kovasznay, triangles | 1 | 1/2, 1/4, 1/8 | 1.298e-01 / 3.382e-02 / 8.535e-03 | 1.94 / 1.99 | 1.467e-01 / 7.056e-02 / 3.396e-02 | 1.06 / 1.06 |
+| Kovasznay, triangles | 2 | 1/2, 1/4, 1/8 | 2.463e-02 / 2.937e-03 / 3.681e-04 | 3.07 / 3.00 | 3.094e-02 / 5.666e-03 / 1.261e-03 | 2.45 / 2.17 |
+| outflow, triangles | 1 | 1/2, 1/4, 1/8 | 3.593e-02 / 1.053e-02 / 2.839e-03 | 1.77 / 1.89 | 8.550e-02 / 4.161e-02 / 2.063e-02 | 1.04 / 1.01 |
+| outflow, triangles | 2 | 1/2, 1/4, 1/8 | 2.534e-03 / 2.981e-04 / 3.623e-05 | 3.09 / 3.04 | 9.252e-03 / 2.235e-03 / 5.517e-04 | 2.05 / 2.02 |
+| Ethier–Steinman 3D | 1 | 1, 1/2, 1/4 | 1.018e-01 / 2.646e-02 / 6.703e-03 | 1.94 / 1.98 | 2.663e+00 / 1.357e+00 / 6.736e-01 | 0.97 / 1.01 |
+| Ethier–Steinman 3D | 2 | 1, 2/3, 1/2 | 1.374e-02 / 4.353e-03 / 1.884e-03 | 2.84 / 2.91 | 4.892e-01 / 2.139e-01 / 1.174e-01 | 2.04 / 2.09 |
+| Taylor–Green, $K=0.02$, $T=0.2$ | 1 | 1/2, 1/4, 1/8 | 2.262e-01 / 5.163e-02 / 1.269e-02 | 2.13 / 2.03 | 2.296e-01 / 9.965e-02 / 5.119e-02 | 1.20 / 0.96 |
+| Taylor–Green, $K=0.02$, $T=0.2$ | 2 | 1/2, 1/4, 1/8 | 2.504e-02 / 3.622e-03 / 4.652e-04 | 2.79 / 2.96 | 2.929e-02 / 2.024e-02 / 5.185e-03 | 0.53 / 1.96 |
+| Taylor–Green, $K=0.4h$, $T=0.8$ | 1 | 1/2, 1/4, 1/8 | 2.698e-01 / 6.731e-02 / 1.688e-02 | 2.00 / 2.00 | 2.382e-02 / 1.002e-02 / 4.903e-03 | 1.25 / 1.03 |
+| Taylor–Green, $K=0.4h$, $T=0.8$ | 2 | 1/2, 1/4, 1/8 | 2.565e-02 / 3.408e-03 / 4.448e-04 | 2.91 / 2.94 | 3.383e-03 / 1.954e-03 / 4.953e-04 | 0.79 / 1.98 |
+
+In the last row, the velocity still converges with order 3, i.e. the spatial error dominates and the second-order limit of
+the time stepping is not visible yet. The $k=2$ Taylor–Green pressure is pre-asymptotic on the coarsest grid.
+
+Force on the wall in the outflow case, with $F=(0.1,-0.6366)$. The observed order is about $k+1$, which the test checks,
+although we do not claim a theoretical rate:
+
+| $k$ | $\lvert F_x-F_{x,h}\rvert$ | EOC | $\lvert F_y-F_{y,h}\rvert$ | EOC |
+|---|---|---|---|---|
+| 1 | 1.217e-02 / 3.611e-03 / 1.002e-03 | 1.75 / 1.85 | 1.023e-02 / 2.708e-03 / 5.732e-04 | 1.92 / 2.24 |
+| 2 | 1.450e-03 / 2.312e-04 / 3.117e-05 | 2.65 / 2.89 | 1.157e-03 / 1.476e-04 / 1.624e-05 | 2.97 / 3.18 |
+
 **DFG 2D-3 smoke run** (crude 895-triangle mesh, $Q_2/Q_1$, $K=0.05$): $c_{D,\max}=2.982$ at $t=3.95$ (ref. 2.9509 at
 3.936), $\Delta p(8)=-0.108$ (ref. −0.1116), $c_{L,\max}=0.234$ (ref. 0.478, under-resolved wake). This is not a benchmark
 result, see README.
@@ -300,7 +360,8 @@ non-convergence warning had an off-by-one. The Kovasznay and Taylor–Green tabl
 ## 8. Open items (priority order)
 
 1. **Quantitative DFG runs**: gmsh mesh from `grids/dfg-cylinder-2d.geo`, $h$-sequence, $K\in\{1/100,1/200,1/400\}$;
-   Strouhal post-processing script for 2D-2.
+   Strouhal post-processing script for 2D-2. The extended tests (§5.4) verify `body_force` on a straight wall only, not
+   on the cylinder.
 2. **Curved boundary** for the cylinder (isoparametric $P_2$ geometry via dune-curvedgrid or ALUGrid with a
    projection). Otherwise, $c_D$ is limited by the polygonal geometry error.
 3. **Iterative solver for 3D**: FGMRES (dune-istl) with a block-triangular preconditioner. Use AMG on the velocity

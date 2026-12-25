@@ -50,9 +50,31 @@
     {
       "name": "debug",
       "configurePreset": "debug"
+    },
+    {
+      "name": "extended",
+      "displayName": "Extended convergence tests (on demand, release)",
+      "configurePreset": "release",
+      "targets": [
+        "test_extended_convergence"
+      ]
     }
   ],
   "testPresets": [
+    {
+      "name": "extended",
+      "displayName": "Extended convergence tests (on demand, release)",
+      "configurePreset": "release",
+      "configuration": "Extended",
+      "output": {
+        "outputOnFailure": true
+      },
+      "filter": {
+        "include": {
+          "label": "dune-ldg-ns-extended"
+        }
+      }
+    },
     {
       "name": "release",
       "configurePreset": "release",

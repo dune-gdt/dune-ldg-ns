@@ -23,3 +23,29 @@ set_property(
   PROPERTY ENVIRONMENT OPENBLAS_NUM_THREADS=1)
 set_tests_properties(${_ldg_ns_tests} PROPERTIES LABELS "dune-ldg-ns-test" TIMEOUT 1800 FAIL_REGULAR_EXPRESSION
                                                  "Running 0 tests")
+
+# Extended convergence studies, on demand only (see README.md): not part of the default build, because they take minutes
+# to compile. The configuration keeps a plain "ctest" from running them, the label is what the test presets select.
+add_executable(test_extended_convergence EXCLUDE_FROM_ALL extended_convergence.cc)
+target_link_libraries(test_extended_convergence PRIVATE ${DUNE_LIBS} GTest::gtest)
+foreach(study kovasznay_triangles outflow_triangles ethier_steinman_3d taylor_green_fixed_time_step
+              taylor_green_coupled_time_step)
+  foreach(order 1 2)
+    math(EXPR index "${order} - 1")
+    set(_name extended_${study}_k${order})
+    add_test(
+      NAME ${_name}
+      COMMAND test_extended_convergence --gtest_filter=LDG/ExtendedConvergence.${study}/${index}
+      CONFIGURATIONS Extended)
+    set_tests_properties(
+      ${_name}
+      PROPERTIES LABELS
+                 "dune-ldg-ns-extended"
+                 TIMEOUT
+                 3600
+                 FAIL_REGULAR_EXPRESSION
+                 "Running 0 tests"
+                 ENVIRONMENT
+                 OPENBLAS_NUM_THREADS=1)
+  endforeach()
+endforeach()
