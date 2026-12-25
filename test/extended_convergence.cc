@@ -22,7 +22,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <iomanip>
+#include <format>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -81,23 +81,17 @@ public:
   {
     ASSERT_EQ(expected_min_eoc.size(), quantities_.size());
     ASSERT_GE(h_.size(), 2u);
-    std::cout << "\n" << title_ << "\n" << std::setw(10) << "h";
+    std::cout << std::format("\n{}\n{:>10}", title_, "h");
     for (const auto& quantity : quantities_)
-      std::cout << std::setw(14) << quantity << std::setw(8) << "EOC";
+      std::cout << std::format("{:>14}{:>8}", quantity, "EOC");
     std::cout << std::endl;
     for (size_t ll = 0; ll < h_.size(); ++ll) {
-      std::cout << std::defaultfloat << std::setprecision(4) << std::setw(10) << h_[ll];
-      for (size_t qq = 0; qq < quantities_.size(); ++qq) {
-        std::cout << std::scientific << std::setprecision(3) << std::setw(14) << errors_[ll][qq] << std::fixed
-                  << std::setprecision(2) << std::setw(8);
-        if (ll > 0)
-          std::cout << eoc(ll, qq);
-        else
-          std::cout << "-";
-      }
+      std::cout << std::format("{:>10.4g}", h_[ll]);
+      for (size_t qq = 0; qq < quantities_.size(); ++qq)
+        std::cout << std::format(
+            "{:>14.3e}{:>8}", errors_[ll][qq], ll > 0 ? std::format("{:.2f}", eoc(ll, qq)) : std::string("-"));
       std::cout << std::endl;
     }
-    std::cout << std::defaultfloat;
     for (size_t qq = 0; qq < quantities_.size(); ++qq)
       EXPECT_GT(eoc(h_.size() - 1, qq), expected_min_eoc[qq]) << title_ << ", " << quantities_[qq];
   } // ... check(...)
@@ -197,12 +191,12 @@ std::vector<double> steady_errors(const GV& grid_view,
   const auto e_u = l2_compare(
       grid_view,
       op.make_velocity_function(stepper.velocity()),
-      [&](const auto& x) { return exact_u(x, 0.); },
+      [&exact_u](const auto& x) { return exact_u(x, 0.); },
       2 * k + 4);
   const auto e_p = l2_compare(
       grid_view,
       op.make_pressure_function(stepper.pressure_multiplier()),
-      [&](const auto& x) { return FieldVector<double, 1>(exact_p(x, 0.)); },
+      [&exact_p](const auto& x) { return FieldVector<double, 1>(exact_p(x, 0.)); },
       2 * k + 4);
   std::vector<double> errors{e_u.error / e_u.norm, problem.pure_dirichlet() ? e_p.error_up_to_constant() : e_p.error};
   for (const double error : additional_errors(op, stepper))
@@ -245,12 +239,12 @@ std::vector<double> taylor_green_errors(const int k, const unsigned int n, const
   const auto e_u = l2_compare(
       grid_view,
       op.make_velocity_function(stepper.velocity()),
-      [&](const auto& x) { return exact_u(x, T); },
+      [&exact_u, T](const auto& x) { return exact_u(x, T); },
       2 * k + 4);
   const auto e_p = l2_compare(
       grid_view,
       op.make_pressure_function(stepper.recover_pressure()),
-      [&](const auto& x) { return FieldVector<double, 1>(exact_p(x, T)); },
+      [&exact_p, T](const auto& x) { return FieldVector<double, 1>(exact_p(x, T)); },
       2 * k + 4);
   return {e_u.error / e_u.norm, e_p.error_up_to_constant()};
 } // ... taylor_green_errors(...)
@@ -258,7 +252,7 @@ std::vector<double> taylor_green_errors(const int k, const unsigned int n, const
 
 std::string pair_name(const std::string& family, const int k)
 {
-  return family + std::to_string(k) + "/" + family + std::to_string(k - 1);
+  return std::format("{0}{1}/{0}{2}", family, k, k - 1);
 }
 
 
