@@ -19,6 +19,7 @@ The formulation, algorithm, architecture, validation results and roadmap are in 
 | test | result |
 |---|---|
 | Kovasznay Re = 40, $Q_1/Q_0$, $Q_2/Q_1$ | $L^2$ EOC $u$: 1.99 / 3.00, $p$: 1.08 / 2.13 |
+| Extended (on demand): triangles, outflow, 3D, unsteady | spatial EOC $u$: $\approx k+1$, $p$: $\approx k$ for $k=1,2$ |
 | Taylor–Green 2D, FS-θ, $Q_2/Q_1$ | temporal EOC $u$: 2.07; recovered $p$: 1.69 (pre-asymptotic); multiplier $\lambda$: 1.03 |
 | Taylor–Green 3D ($z$-invariant) | runs, $\|Bu-g_B\|\approx 10^{-15}$ |
 | FS-θ coefficients | identities, 2nd order with forcing, $\lvert R(-\infty)\rvert = 1/\sqrt2$ |
@@ -28,7 +29,7 @@ The formulation, algorithm, architecture, validation results and roadmap are in 
 
 ```
 dune/ldg-ns/        headers (integrands, operator, saddle point solver, time stepper, test cases, tools)
-test/               gtest binaries: fstheta_coefficients, kovasznay, taylor_green
+test/               gtest binaries: fstheta_coefficients, kovasznay, taylor_green, extended_convergence (on demand)
 src/                ldg_ns_dfg_cylinder (+ dfg_2d_2.ini, dfg_2d_3.ini)
 grids/              dfg-cylinder-2d.geo (gmsh)
 .github/            CI workflows, pinned dune-gdt commit
@@ -62,6 +63,20 @@ ctest --preset=release --parallel 4
 ```
 
 All validation numbers above come from the standalone build below.
+
+### Extended tests
+
+`test/extended_convergence.cc` has further grid convergence studies: distorted triangles, outflow, 3D and unsteady flow
+([doc/design.md §5.4](doc/design.md#54-extended-convergence-tests-on-demand)). They are not part of the default build, the
+regular `ctest` run or CI. After the steps above, run them with:
+
+```bash
+cmake --build --preset=extended
+ctest --preset=extended --verbose --parallel 4
+```
+
+Compiling takes about 3 min, running them another 2–3 min on 4 cores with UMFPACK, with up to 4 GB of memory in total. To run
+them in CI, start the "Build and Test" workflow by hand and check `extended_tests`.
 
 ## CI
 

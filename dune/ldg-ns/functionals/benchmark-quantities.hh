@@ -35,8 +35,8 @@ namespace NavierStokes {
  *   F = int_S (p n - nu sigma_hat n) ds,   nu sigma_hat n = nu sigma n - nu eta / h_F (u - g),
  *
  * where n is the outer normal of the fluid domain and sigma_hat the LDG flux on Dirichlet faces, i.e. the viscous and
- * pressure traction of the discrete momentum balance. The convective boundary flux -(u.n)^- (u - g) is not included; it
- * is quadratic in the (weakly imposed) boundary error.
+ * pressure traction of the discrete momentum balance. The convective boundary flux -(u.n)^- (u - g) is not included; on
+ * impermeable boundaries (g.n = 0) it is quadratic in the (weakly imposed) boundary error, elsewhere only linear.
  */
 template <class GV>
 FieldVector<double, GV::dimension>

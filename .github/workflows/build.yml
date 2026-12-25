@@ -7,6 +7,11 @@ on:
   pull_request:
   merge_group:
   workflow_dispatch:
+    inputs:
+      extended_tests:
+        description: Also run the extended convergence tests
+        type: boolean
+        default: false
 
 # Cancel superseded PR runs, but let merge queue builds and pushes to main finish.
 concurrency:
@@ -178,6 +183,14 @@ jobs:
     - name: Test
       working-directory: dune-ldg-ns
       run: ctest --preset=release --no-tests=error --parallel "$(nproc)"
+
+    # On demand only, via the input of a manual run. Verbose, the convergence tables are the result.
+    - name: Extended tests
+      if: ${{ inputs.extended_tests }}
+      working-directory: dune-ldg-ns
+      run: |
+        cmake --build --preset=extended
+        ctest --preset=extended --verbose --no-tests=error --parallel "$(nproc)"
 
     - name: Test install
       working-directory: dune-ldg-ns
