@@ -29,7 +29,7 @@ The formulation, algorithm, architecture, validation results and roadmap are in 
 ```
 dune/ldg-ns/        headers (integrands, operator, saddle point solver, time stepper, test cases, tools)
 test/               gtest binaries: fstheta_coefficients, kovasznay, taylor_green
-src/                ldg_ns_dfg_cylinder (+ dfg_2d_2.ini, dfg_2d_3.ini)
+src/                examples: ldg_ns_taylor_green (+ taylor_green.ini), ldg_ns_dfg_cylinder (+ dfg_2d_2.ini, dfg_2d_3.ini)
 grids/              dfg-cylinder-2d.geo (gmsh)
 .github/            CI workflows, pinned dune-gdt commit
 doc/design.md       design spec
@@ -87,6 +87,16 @@ cd build-standalone && ./test_fstheta_coefficients && ./test_kovasznay && ./test
 Runtimes (2 cores, Release): `test_kovasznay` ≈ 5 min, `test_taylor_green` ≈ 3–4 min. The temporal study can be
 narrowed with `DUNE_LDG_NS_TG_SCHEMES=fs-theta` and `DUNE_LDG_NS_TG_TIME_STEPS=0.2,0.1,0.05`.
 
+## Example with an analytical solution
+
+```bash
+./ldg_ns_taylor_green taylor_green.ini
+```
+
+This computes the decaying 2D Taylor–Green vortex, prints the $L^2$ errors and writes the time series
+`taylor_green_2d.pvd`. Open it in ParaView to compare the fields `velocity` and `pressure` with the analytical solution
+in `velocity_exact` and `pressure_exact`.
+
 ## DFG benchmarks
 
 ```bash
@@ -94,7 +104,8 @@ gmsh -2 -format msh22 -setnumber h 0.02 -setnumber hc 0.005 grids/dfg-cylinder-2
 ./ldg_ns_dfg_cylinder dfg_2d_3.ini -grid.filename dfg-cylinder-2d.msh -timestepping.dt 0.005
 ```
 
-This writes `t, c_D, c_L, Δp, Picard iterations` per macro step as CSV. Reference values (Schäfer–Turek 1996,
+This writes `t, c_D, c_L, Δp, Picard iterations` per macro step as CSV. Add `-output.vtk_every 10` to write velocity and
+pressure of every 10th step as the time series `dfg_2d_3.pvd`. Reference values (Schäfer–Turek 1996,
 John 2004, FEATFLOW) are in [doc/design.md §5.3](doc/design.md#53-dfg-2d-2--2d-3-schäferturek-1996).
 **No quantitative DFG results yet**, because gmsh was not available during development. A smoke run of 2D-3 used a crude
 Delaunay mesh (`dev/tools/dfg_mesh.py --h 0.05 --hc 0.012`: 895 triangles, affine cylinder), $Q_2/Q_1$, FS-θ with
