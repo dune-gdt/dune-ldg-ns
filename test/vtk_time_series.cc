@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -28,6 +29,7 @@
 #include <dune/grid/io/file/vtk/function.hh>
 
 #include <dune/vtk/function.hh>
+#include <dune/vtk/types.hh>
 
 #include <dune/xt/functions/constant.hh>
 #include <dune/xt/functions/grid-function.hh>
@@ -120,7 +122,7 @@ std::string read(const std::filesystem::path& path)
 
 
 template <class G>
-void check_data_collector(const int order, const std::size_t num_cell_points)
+void check_data_collector(const int order, const std::size_t num_cell_points, const int cell_type)
 {
   using GV = typename G::LeafGridView;
   const auto grid = XT::Grid::make_cube_grid<G>(0., 1., 2u);
@@ -135,6 +137,8 @@ void check_data_collector(const int order, const std::size_t num_cell_points)
   ASSERT_EQ(cells.types.size(), num_cells);
   ASSERT_EQ(cells.offsets.size(), num_cells);
   ASSERT_EQ(cells.connectivity.size(), collector.numPoints());
+  for (const auto type : cells.types)
+    EXPECT_EQ(type, cell_type);
   for (std::size_t ii = 0; ii < cells.connectivity.size(); ++ii)
     EXPECT_EQ(cells.connectivity[ii], static_cast<std::int64_t>(ii));
 
@@ -146,6 +150,24 @@ void check_data_collector(const int order, const std::size_t num_cell_points)
   std::size_t cell = 0;
   for (const auto& element : elements(grid_view)) {
     EXPECT_EQ(cells.offsets[cell], static_cast<std::int64_t>((cell + 1) * num_cell_points));
+    // VTK numbers the vertices of triangles and quadrilaterals counterclockwise, the edge midpoints follow
+    if (GV::dimension == 2) {
+      const auto point = [&](const std::size_t ii) {
+        const auto* const x = &points[3 * (cell * num_cell_points + ii)];
+        return FieldVector<double, 2>{x[0], x[1]};
+      };
+      const auto geometry = element.geometry();
+      const std::size_t num_corners = geometry.corners();
+      const std::vector<int> corners =
+          element.type().isSimplex() ? std::vector<int>{0, 1, 2} : std::vector<int>{0, 1, 3, 2};
+      for (std::size_t ii = 0; ii < num_corners; ++ii) {
+        const auto corner = geometry.corner(corners[ii]);
+        const auto next_corner = geometry.corner(corners[(ii + 1) % num_corners]);
+        EXPECT_NEAR((point(ii) - corner).two_norm(), 0., 1e-12);
+        if (order == 2)
+          EXPECT_NEAR((point(num_corners + ii) - 0.5 * (corner + next_corner)).two_norm(), 0., 1e-12);
+      }
+    }
     for (std::size_t ii = cell * num_cell_points; ii < (cell + 1) * num_cell_points; ++ii)
       EXPECT_NEAR(values[ii], JumpingFunction<GV>::value(points[3 * ii], grid_view.indexSet().index(element)), 1e-12);
     ++cell;
@@ -158,19 +180,19 @@ void check_data_collector(const int order, const std::size_t num_cell_points)
 
 TEST(DiscontinuousLagrangeDataCollector, keeps_jumps_on_quadrilaterals)
 {
-  check_data_collector<YASP_2D_EQUIDISTANT_OFFSET>(1, 4);
-  check_data_collector<YASP_2D_EQUIDISTANT_OFFSET>(2, 9);
+  check_data_collector<YASP_2D_EQUIDISTANT_OFFSET>(1, 4, Vtk::CellType::LAGRANGE_QUADRILATERAL);
+  check_data_collector<YASP_2D_EQUIDISTANT_OFFSET>(2, 9, Vtk::CellType::LAGRANGE_QUADRILATERAL);
 }
 
 TEST(DiscontinuousLagrangeDataCollector, keeps_jumps_on_triangles)
 {
-  check_data_collector<ALU_2D_SIMPLEX_CONFORMING>(1, 3);
-  check_data_collector<ALU_2D_SIMPLEX_CONFORMING>(2, 6);
+  check_data_collector<ALU_2D_SIMPLEX_CONFORMING>(1, 3, Vtk::CellType::LAGRANGE_TRIANGLE);
+  check_data_collector<ALU_2D_SIMPLEX_CONFORMING>(2, 6, Vtk::CellType::LAGRANGE_TRIANGLE);
 }
 
 TEST(DiscontinuousLagrangeDataCollector, keeps_jumps_on_hexahedra)
 {
-  check_data_collector<YASP_3D_EQUIDISTANT_OFFSET>(2, 27);
+  check_data_collector<YASP_3D_EQUIDISTANT_OFFSET>(2, 27, Vtk::CellType::LAGRANGE_HEXAHEDRON);
 }
 
 TEST(DiscontinuousLagrangeDataCollector, rejects_order_zero)

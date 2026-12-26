@@ -108,9 +108,12 @@ public:
       writer.addPointData(function);
     std::filesystem::create_directories(directory_);
     const auto vtu_path = directory_ / (name.str() + ".vtu");
-    // check_complete() must not mistake the file of an earlier run for this one
-    if (std::filesystem::is_regular_file(vtu_path))
-      std::filesystem::remove(vtu_path);
+    if (grid_view_.comm().size() == 1) {
+      // dune-vtk only asserts that it can open the file. This also empties the file of an earlier run, which
+      // check_complete() would mistake for the new one. (Parallel runs write other files, one per rank.)
+      const std::ofstream vtu(vtu_path);
+      DUNE_THROW_IF(!vtu, IOError, "Could not open '" << vtu_path.string() << "'!");
+    }
     const std::string file = writer.write(vtu_path.string());
     check_complete(file);
     // readers resolve the file names relative to the collection
@@ -150,6 +153,16 @@ private:
           break;
         case '"':
           result += "&quot;";
+          break;
+        // readers would replace these by spaces
+        case '\t':
+          result += "&#9;";
+          break;
+        case '\n':
+          result += "&#10;";
+          break;
+        case '\r':
+          result += "&#13;";
           break;
         default:
           result += c;

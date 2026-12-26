@@ -113,8 +113,8 @@ This computes the decaying 2D Taylor–Green vortex, prints the $L^2$ errors and
 `taylor_green_2d.pvd`. Open it in ParaView to compare the fields `velocity` and `pressure` with the analytical solution
 in `velocity_exact` and `pressure_exact`.
 
-The files contain Lagrange cells of the velocity's polynomial order, so $u_h$ and $p_h$ are stored exactly (in single
-precision), including the jumps between the elements. ParaView splits such cells into linear pieces for
+The files contain Lagrange cells of the velocity's polynomial order. $u_h$ and, unless `pressure_order` is larger, $p_h$
+are stored exactly (in single precision), including the jumps between the elements. ParaView splits such cells into linear pieces for
 drawing. Increase *Nonlinear Subdivision Level* in the properties of the data set if that is too coarse.
 
 ## DFG benchmarks
