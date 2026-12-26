@@ -67,3 +67,8 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# output of the notebooks
+notebooks/results/
+__pycache__/
+.ipynb_checkpoints/

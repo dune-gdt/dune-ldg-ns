@@ -48,6 +48,7 @@
 #  define HAVE_UMFPACK 0
 #endif
 #define HAVE_SUITESPARSE_UMFPACK 0
+#define HAVE_SUITESPARSE_CHOLMOD 0
 #define ENABLE_BOOST 0
 #define ENABLE_MPI 0
 #define HAVE_MPI 0

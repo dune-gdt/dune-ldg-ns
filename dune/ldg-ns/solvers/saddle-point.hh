@@ -9,7 +9,7 @@
 
 /**
  * \file  saddle-point.hh
- * \brief Monolithic (Oseen-type) saddle point systems of the LDG discretization and their direct solution.
+ * \brief Monolithic (Oseen-type) saddle point systems of the LDG discretization and their solution.
  *
  * Solves
  *   [ a M + c (A_visc + T)  (block diagonal, d copies)    tau B^T      0     ] [ u      ]   [ r_u     ]
@@ -20,7 +20,8 @@
  * The symbolic factorization is reused as long as the sparsity pattern of the monolithic matrix does not change (e.g.
  * between Picard iterations and substeps) and recomputed otherwise (e.g. after the projection with the mass matrix).
  *
- * \todo Block-preconditioned FGMRES (dune-istl) for 3D, see doc/design.md, Sec. 8.
+ * The type "fgmres" solves the system iteratively without assembling the monolithic matrix, see LscFgmres. It is meant
+ * for time-dependent 3D problems with an outflow boundary, where the factorizations are too large.
  */
 #ifndef DUNE_LDG_NS_SOLVERS_SADDLE_POINT_HH
 #define DUNE_LDG_NS_SOLVERS_SADDLE_POINT_HH
@@ -39,6 +40,8 @@
 
 #include <dune/common/exceptions.hh>
 
+#include <dune/ldg-ns/solvers/lsc-fgmres.hh>
+
 namespace Dune {
 namespace GDT {
 namespace NavierStokes {
@@ -46,8 +49,9 @@ namespace NavierStokes {
 
 struct SaddlePointSolverOptions
 {
-  std::string type = "sparselu"; //!< "sparselu" (Eigen, always available) or "umfpack" (if SuiteSparse was found)
+  std::string type = "sparselu"; //!< "sparselu" (Eigen), "umfpack" (if SuiteSparse was found) or "fgmres" (iterative)
   bool mean_pressure_constraint = false; //!< append int_Omega p = 0 (pure Dirichlet problems)
+  double tolerance = 1e-8; //!< relative residual, only for "fgmres"
 };
 
 
@@ -62,10 +66,12 @@ public:
   SaddlePointSolver(const std::array<RowMajorSparseType, d>& divergence,
                     const RowMajorSparseType& pressure_stabilization,
                     const DenseVectorType& pressure_basis_integrals,
+                    const RowMajorSparseType& inverse_mass,
                     const SaddlePointSolverOptions& options = {})
     : divergence_(divergence)
     , pressure_stabilization_(pressure_stabilization)
     , pressure_basis_integrals_(pressure_basis_integrals)
+    , inverse_mass_(inverse_mass)
     , options_(options)
     , N_(divergence[0].cols())
     , P_(divergence[0].rows())
@@ -73,6 +79,10 @@ public:
 #if !HAVE_SUITESPARSE_UMFPACK
     DUNE_THROW_IF(options_.type == "umfpack", Dune::NotImplemented, "UMFPACK support is not available!");
 #endif
+    DUNE_THROW_IF(options_.type == "fgmres"
+                      && (options_.mean_pressure_constraint || pressure_stabilization_.squaredNorm() > 0.),
+                  Dune::NotImplemented,
+                  "The iterative solver supports neither pure Dirichlet problems nor the pressure stabilization!");
   }
 
   size_t size() const
@@ -95,6 +105,10 @@ public:
              DenseVectorType& u,
              DenseVectorType& lambda)
   {
+    if (options_.type == "fgmres") {
+      solve_iteratively(velocity_block, tau, rhs_u, rhs_p, u, lambda);
+      return;
+    }
     assemble(velocity_block, tau);
     DenseVectorType rhs = DenseVectorType::Zero(size());
     rhs.segment(0, d * N_) = rhs_u;
@@ -129,6 +143,12 @@ public:
     lambda = x.segment(d * N_, P_);
   } // ... solve(...)
 
+  /// \brief Iterations of the last solve() with the type "fgmres", 0 for the direct solvers.
+  size_t last_iterations() const
+  {
+    return fgmres_ ? fgmres_->last_iterations() : 0;
+  }
+
   /// \brief The last assembled monolithic matrix (for inspection and tests).
   const SparseType& matrix() const
   {
@@ -136,6 +156,31 @@ public:
   }
 
 private:
+  void solve_iteratively(const RowMajorSparseType& velocity_block,
+                         const double tau,
+                         const DenseVectorType& rhs_u,
+                         const DenseVectorType& rhs_p,
+                         DenseVectorType& u,
+                         DenseVectorType& lambda)
+  {
+    if (!fgmres_) {
+      typename LscFgmres<d>::Options options;
+      options.tolerance = options_.tolerance;
+      fgmres_ = std::make_unique<LscFgmres<d>>(divergence_, inverse_mass_, options);
+      last_solution_ = DenseVectorType::Zero(size());
+    }
+    // The unknowns are u and tau * lambda, the previous solution is a good initial guess.
+    DenseVectorType rhs(size());
+    rhs << rhs_u, rhs_p;
+    DenseVectorType x = last_solution_;
+    x.tail(P_) *= tau;
+    fgmres_->solve(velocity_block, rhs, x);
+    x.tail(P_) /= tau;
+    last_solution_ = x;
+    u = x.head(d * N_);
+    lambda = x.tail(P_);
+  }
+
   /// \return true iff the sparsity pattern of matrix_ differs from the one of the previous call
   bool update_pattern()
   {
@@ -185,10 +230,13 @@ private:
   const std::array<RowMajorSparseType, d>& divergence_;
   const RowMajorSparseType& pressure_stabilization_;
   const DenseVectorType& pressure_basis_integrals_;
+  const RowMajorSparseType& inverse_mass_;
   const SaddlePointSolverOptions options_;
   const size_t N_;
   const size_t P_;
   SparseType matrix_;
+  std::unique_ptr<LscFgmres<d>> fgmres_;
+  DenseVectorType last_solution_;
   std::vector<int> pattern_outer_;
   std::vector<int> pattern_inner_;
   std::unique_ptr<::Eigen::SparseLU<SparseType, ::Eigen::COLAMDOrdering<int>>> sparselu_;

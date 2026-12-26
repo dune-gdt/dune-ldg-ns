@@ -130,7 +130,11 @@ public:
     , force_(force)
     , dirichlet_(dirichlet)
     , options_(options)
-    , solver_(op_.divergences(), op_.pressure_stabilization(), op_.pressure_basis_integrals(), options_.linear_solver)
+    , solver_(op_.divergences(),
+              op_.pressure_stabilization(),
+              op_.pressure_basis_integrals(),
+              op_.inverse_mass(),
+              options_.linear_solver)
     , logger_(XT::Common::TimedLogger().get("NavierStokes::TimeStepper"))
     , time_(0.)
     , velocity_(DenseVectorType::Zero(op_.num_velocity_dofs()))
@@ -160,6 +164,19 @@ public:
   size_t last_picard_iterations() const
   {
     return last_picard_iterations_;
+  }
+
+  /// \brief Whether the Picard iteration reached the tolerance in the last call of step() (in all substeps),
+  ///        solve_substep() or solve_steady().
+  bool last_picard_converged() const
+  {
+    return last_picard_converged_;
+  }
+
+  /// \brief Iterations of the last linear solve, 0 for the direct solvers.
+  size_t last_linear_iterations() const
+  {
+    return solver_.last_iterations();
   }
 
   void initialize(const DenseVectorType& velocity, const double t0)
@@ -204,8 +221,12 @@ public:
   void step(const double K)
   {
     const double t_end = time_ + K;
-    for (const auto& substep : substeps(K))
+    bool converged = true;
+    for (const auto& substep : substeps(K)) {
       solve_substep(substep);
+      converged = converged && last_picard_converged_;
+    }
+    last_picard_converged_ = converged;
     time_ = t_end; // avoid round-off drift of the substep sum
   }
 
@@ -254,6 +275,7 @@ public:
     velocity_ = u_new;
     time_ = t_b;
     last_picard_iterations_ = iteration;
+    last_picard_converged_ = converged;
     return iteration;
   } // ... solve_substep(...)
 
@@ -261,7 +283,10 @@ public:
   /// \name Steady problems
   /// \{
 
-  /// \brief Solves the steady problem R(t, u) + B^T p = 0, B u - C p = g_B(t) by Picard iteration.
+  /**
+   * \brief Solves the steady problem R(t, u) + B^T p = 0, B u - C p = g_B(t) by Picard iteration.
+   * \return the number of Picard iterations, see last_picard_converged() for success
+   */
   size_t solve_steady(const double t = 0.)
   {
     const auto param = time_param(t);
@@ -270,6 +295,7 @@ public:
     DenseVectorType w = velocity_;
     DenseVectorType u_new(op_.num_velocity_dofs());
     size_t iteration = 0;
+    bool converged = false;
     for (; iteration < options_.max_picard_iterations; ++iteration) {
       const SparseType velocity_block = op_.viscous() + op_.convection(w);
       const DenseVectorType rhs_u = F + op_.convection_rhs(w, dirichlet_, param);
@@ -281,12 +307,14 @@ public:
                      << std::endl;
       if (change <= options_.picard_tolerance * norm) {
         ++iteration;
+        converged = true;
         break;
       }
     }
     velocity_ = u_new;
     time_ = t;
     last_picard_iterations_ = iteration;
+    last_picard_converged_ = converged;
     return iteration;
   } // ... solve_steady(...)
 
@@ -371,6 +399,7 @@ private:
   DenseVectorType velocity_;
   DenseVectorType pressure_multiplier_;
   size_t last_picard_iterations_ = 0;
+  bool last_picard_converged_ = false;
   mutable std::unique_ptr<PressureLuType> pressure_lu_;
 }; // class NavierStokesTimeStepper
 
