@@ -69,7 +69,8 @@ GTEST_TEST(Vessel, poiseuille_flow_is_exact)
   TimeStepperOptions options;
   options.max_picard_iterations = 100;
   NavierStokesTimeStepper<GV> stepper(op, problem.force_function(), dirichlet, options);
-  ASSERT_LT(stepper.solve_steady(), options.max_picard_iterations);
+  stepper.solve_steady();
+  ASSERT_TRUE(stepper.last_picard_converged());
 
   const double pressure_gradient = 12. * nu * mean_velocity / (height * height);
   const double wall_shear = 6. * nu * mean_velocity / height;
@@ -98,6 +99,24 @@ GTEST_TEST(Vessel, poiseuille_flow_is_exact)
   const auto force = body_force(op, stepper.velocity(), stepper.pressure_multiplier(), dirichlet, 0., is_wall);
   EXPECT_NEAR(force[0], force_on_walls[0], 1e-10);
   EXPECT_NEAR(force[1], force_on_walls[1], 1e-10);
+}
+
+
+/// \brief Convergence in the last allowed Picard iteration is a success, unlike running out of iterations.
+GTEST_TEST(Vessel, steady_solver_reports_convergence)
+{
+  const auto grid = XT::Grid::make_cube_grid<G>(
+      FieldVector<double, 2>(0.), FieldVector<double, 2>{2., 1.}, std::array<unsigned int, 2>{2, 1});
+  const auto grid_view = grid.leaf_view();
+  TimeStepperOptions options;
+  options.max_picard_iterations = 1;
+  for (const double mean_velocity : {0., 1.}) {
+    const VesselProblem<GV> problem(1., 2., 1., InflowWaveform{mean_velocity});
+    const LdgNavierStokesOperator<GV> op(grid_view, problem.boundary_info(), problem.viscosity());
+    NavierStokesTimeStepper<GV> stepper(op, problem.force_function(), problem.dirichlet_function(), options);
+    EXPECT_EQ(stepper.solve_steady(), 1);
+    EXPECT_EQ(stepper.last_picard_converged(), mean_velocity == 0.);
+  }
 }
 
 

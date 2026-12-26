@@ -111,8 +111,8 @@ void run(const ParameterTree& config)
   NavierStokesTimeStepper<GV> stepper(op, problem.force_function(), dirichlet, read_time_stepper_options(config));
   const double dt = config.get<double>("timestepping.dt");
   const size_t num_steps = num_time_steps(config.get<double>("timestepping.t_end"), dt);
-  const size_t every = config.get("output.every", 1);
-  DUNE_THROW_IF(every == 0, Dune::RangeError, "output.every has to be positive!");
+  const int every = config.get("output.every", 1);
+  DUNE_THROW_IF(every <= 0, Dune::RangeError, "output.every has to be positive!");
   for (size_t n = 1; n <= num_steps; ++n) {
     stepper.step(dt);
     const double t = stepper.time();
@@ -153,6 +153,9 @@ void run(const ParameterTree& config)
     vtk.add(p_h, "pressure");
     vtk.write(t);
   }
+  // the destructors would ignore errors
+  csv.close();
+  wall_csv.close();
 } // ... run(...)
 
 

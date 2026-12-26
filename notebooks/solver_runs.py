@@ -7,11 +7,13 @@
 #   René Fritze (2026)
 """Runs the solvers of this repository for the notebooks and keeps their results."""
 
+import fcntl
 import hashlib
 import json
 import os
 import shutil
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,12 +48,23 @@ def _normalized(value):
     return value
 
 
+@contextmanager
+def _locked(filename):
+    """Only one process or thread at a time, the others wait."""
+    with open(filename, "w") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)  # released when the file is closed
+        yield
+
+
 def run_cached(solver, options, geometry, write_mesh, results, threads=1):
     """Runs a solver in a directory of its own, or returns the directory of an identical earlier run.
 
     solver is the name of the executable without "ldg_ns_", whose defaults are in src/<solver>.ini, options overrides them.
     geometry describes the mesh that write_mesh(filename) creates. Returns the directory and what write_mesh returned.
     """
+    owned = {"grid.filename": "mesh.msh", "output.name": "flow"}
+    if clash := owned.keys() & options.keys():
+        raise ValueError(f"{', '.join(sorted(clash))} cannot be changed")
     executable = find_solver(f"ldg_ns_{solver}")
     ini = ROOT / "src" / f"{solver}.ini"
     key = {
@@ -64,24 +77,28 @@ def run_cached(solver, options, geometry, write_mesh, results, threads=1):
     digest = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:16]
     directory = Path(results).resolve() / f"{solver}-{digest}"
     finished = directory / "finished.json"
-    if not finished.is_file():
-        shutil.rmtree(directory, ignore_errors=True)
-        directory.mkdir(parents=True)
-        mesh_info = write_mesh(directory / "mesh.msh")
-        command = [str(executable), str(ini), "-grid.filename", "mesh.msh"]
-        command += ["-output.name", "flow"]
-        for name, value in options.items():
-            command += [f"-{name}", str(value)]
-        with open(directory / "log.txt", "w") as log:
-            code = subprocess.run(
-                command,
-                cwd=directory,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                env=os.environ | {"OPENBLAS_NUM_THREADS": str(threads)},
-            ).returncode
-        if code != 0:
-            tail = (directory / "log.txt").read_text()[-2000:]
-            raise RuntimeError(f"{' '.join(command)} failed:\n{tail}")
-        finished.write_text(json.dumps(key | {"mesh_info": mesh_info}))
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    with _locked(directory.with_suffix(".lock")):
+        if not finished.is_file():
+            shutil.rmtree(directory, ignore_errors=True)
+            directory.mkdir()
+            mesh_info = write_mesh(directory / "mesh.msh")
+            command = [str(executable), str(ini)]
+            for name, value in (options | owned).items():
+                command += [f"-{name}", str(value)]
+            with open(directory / "log.txt", "w") as log:
+                code = subprocess.run(
+                    command,
+                    cwd=directory,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    env=os.environ | {"OPENBLAS_NUM_THREADS": str(threads)},
+                ).returncode
+            if code != 0:
+                tail = (directory / "log.txt").read_text()[-2000:]
+                raise RuntimeError(f"{' '.join(command)} failed:\n{tail}")
+            # finished.json only ever exists as a whole
+            partial = directory / "finished.json.part"
+            partial.write_text(json.dumps(key | {"mesh_info": mesh_info}))
+            partial.replace(finished)
     return directory, json.loads(finished.read_text())["mesh_info"]

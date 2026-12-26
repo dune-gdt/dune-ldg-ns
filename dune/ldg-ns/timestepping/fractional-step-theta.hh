@@ -166,6 +166,12 @@ public:
     return last_picard_iterations_;
   }
 
+  /// \brief Whether the last Picard iteration (of a substep or a steady problem) reached the tolerance.
+  bool last_picard_converged() const
+  {
+    return last_picard_converged_;
+  }
+
   /// \brief Iterations of the last linear solve, 0 for the direct solvers.
   size_t last_linear_iterations() const
   {
@@ -264,6 +270,7 @@ public:
     velocity_ = u_new;
     time_ = t_b;
     last_picard_iterations_ = iteration;
+    last_picard_converged_ = converged;
     return iteration;
   } // ... solve_substep(...)
 
@@ -271,7 +278,10 @@ public:
   /// \name Steady problems
   /// \{
 
-  /// \brief Solves the steady problem R(t, u) + B^T p = 0, B u - C p = g_B(t) by Picard iteration.
+  /**
+   * \brief Solves the steady problem R(t, u) + B^T p = 0, B u - C p = g_B(t) by Picard iteration.
+   * \return the number of Picard iterations, see last_picard_converged() for success
+   */
   size_t solve_steady(const double t = 0.)
   {
     const auto param = time_param(t);
@@ -280,6 +290,7 @@ public:
     DenseVectorType w = velocity_;
     DenseVectorType u_new(op_.num_velocity_dofs());
     size_t iteration = 0;
+    bool converged = false;
     for (; iteration < options_.max_picard_iterations; ++iteration) {
       const SparseType velocity_block = op_.viscous() + op_.convection(w);
       const DenseVectorType rhs_u = F + op_.convection_rhs(w, dirichlet_, param);
@@ -291,12 +302,14 @@ public:
                      << std::endl;
       if (change <= options_.picard_tolerance * norm) {
         ++iteration;
+        converged = true;
         break;
       }
     }
     velocity_ = u_new;
     time_ = t;
     last_picard_iterations_ = iteration;
+    last_picard_converged_ = converged;
     return iteration;
   } // ... solve_steady(...)
 
@@ -381,6 +394,7 @@ private:
   DenseVectorType velocity_;
   DenseVectorType pressure_multiplier_;
   size_t last_picard_iterations_ = 0;
+  bool last_picard_converged_ = false;
   mutable std::unique_ptr<PressureLuType> pressure_lu_;
 }; // class NavierStokesTimeStepper
 

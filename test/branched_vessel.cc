@@ -125,6 +125,36 @@ GTEST_TEST(LscFgmres, rejects_pure_dirichlet_problems)
 }
 
 
+/// \brief The iterations must not depend on the units of the right hand side.
+GTEST_TEST(LscFgmres, is_invariant_to_scaling)
+{
+  const auto problem = problem_in_the_box();
+  const auto grid = XT::Grid::make_cube_grid<G>(DomainType(0.), DomainType{2., 1., 1.}, {2, 1, 1});
+  const auto grid_view = grid.leaf_view();
+  LdgOptions<3> options;
+  options.velocity_order = 1;
+  options.pressure_order = 0;
+  const LdgNavierStokesOperator<GV> op(grid_view, problem.boundary_info(), problem.viscosity(), options);
+  using Solver = LscFgmres<3>;
+  typename Solver::Options solver_options;
+  solver_options.tolerance = 1e-10;
+  Solver solver(op.divergences(), op.inverse_mass(), solver_options);
+  const typename Solver::SparseType K = op.mass() + 0.1 * op.viscous();
+  const auto size = op.num_velocity_dofs() + op.num_pressure_dofs();
+  const typename Solver::VectorType rhs = Solver::VectorType::LinSpaced(size, -1., 2.);
+  typename Solver::VectorType x = Solver::VectorType::Zero(size);
+  solver.solve(K, rhs, x);
+  const auto iterations = solver.last_iterations();
+  EXPECT_GT(iterations, 0);
+  for (const double factor : {1e-20, 1e20}) {
+    typename Solver::VectorType x_scaled = Solver::VectorType::Zero(size);
+    solver.solve(K, factor * rhs, x_scaled);
+    EXPECT_EQ(solver.last_iterations(), iterations);
+    EXPECT_LT((x_scaled / factor - x).norm(), 1e-8 * x.norm());
+  }
+}
+
+
 /// \brief The iterative solver has to yield the same flow as the direct one.
 TEST_P(LscFgmresTest, agrees_with_direct_solver)
 {

@@ -125,21 +125,29 @@ void run(const ParameterTree& config)
   // steady flow
   const auto stepper_options = read_time_stepper_options(config);
   NavierStokesTimeStepper<GV> stepper(op, problem.force_function(), dirichlet, stepper_options);
-  DUNE_THROW_IF(stepper.solve_steady(0.) >= stepper_options.max_picard_iterations,
+  stepper.solve_steady(0.);
+  DUNE_THROW_IF(!stepper.last_picard_converged(),
                 Dune::MathError,
                 "The steady Picard iteration did not converge in " << stepper_options.max_picard_iterations
                                                                    << " iterations!");
-  const size_t vtk_every = config.get("output.vtk_every", 1);
+  const int vtk_every = config.get("output.vtk_every", 1);
+  DUNE_THROW_IF(vtk_every < 0, Dune::RangeError, "output.vtk_every must not be negative!");
   write(stepper, stepper.pressure_multiplier(), vtk_every > 0);
 
   // time stepping
   const double t_end = config.get("timestepping.t_end", 0.);
   const double dt = config.get("timestepping.dt", 0.01);
   const size_t num_steps = t_end > 0. ? num_time_steps(t_end, dt) : 0;
+  const bool stabilized = options.pressure_penalty > 0.; // there is no pressure recovery then
   for (size_t n = 1; n <= num_steps; ++n) {
     stepper.step(dt);
-    write(stepper, stepper.recover_pressure(), vtk_every > 0 && n % vtk_every == 0);
+    write(stepper,
+          stabilized ? stepper.pressure_multiplier() : stepper.recover_pressure(),
+          vtk_every > 0 && n % vtk_every == 0);
   }
+  // the destructors would ignore errors
+  csv.close();
+  wall_csv.close();
 } // ... run(...)
 
 

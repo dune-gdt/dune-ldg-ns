@@ -67,6 +67,7 @@ public:
     size_t max_velocity_iterations = 50;
   };
 
+  /// \brief Keeps references to the matrices, which have to outlive the solver.
   LscFgmres(const std::array<SparseType, d>& divergence, const SparseType& inverse_mass, const Options& options)
     : divergence_(divergence)
     , inverse_mass_(inverse_mass)
@@ -116,12 +117,13 @@ public:
         ++last_iterations_;
         Z.push_back(precondition(K, V[kk]));
         VectorType w = apply(K, Z[kk]);
+        const double scale = w.norm();
         for (size_t ii = 0; ii <= kk; ++ii) {
           H(ii, kk) = V[ii].dot(w);
           w -= H(ii, kk) * V[ii];
         }
         H(kk + 1, kk) = w.norm();
-        const bool breakdown = !(H(kk + 1, kk) > 1e-14 * norm);
+        const bool breakdown = !(H(kk + 1, kk) > 1e-14 * scale);
         if (!breakdown)
           V.push_back(w / H(kk + 1, kk));
         for (size_t ii = 0; ii < kk; ++ii)
@@ -140,6 +142,7 @@ public:
         x += y[ii] * Z[ii];
       residual = rhs - apply(K, x);
       norm = residual.norm();
+      DUNE_THROW_IF(!std::isfinite(norm), Dune::MathError, "FGMRES broke down, is the matrix singular?");
     }
   } // ... solve(...)
 
