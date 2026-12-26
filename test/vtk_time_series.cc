@@ -21,8 +21,6 @@
 #include <string>
 #include <system_error>
 
-#include <unistd.h>
-
 #include <gtest/gtest.h>
 
 #include <dune/common/exceptions.hh>
@@ -85,12 +83,11 @@ private:
 }; // class JumpingFunction
 
 
-/// \brief A fresh directory, removed at the end of the test.
+/// \brief An empty directory below the working directory (the build tree in ctest), removed at the end of the test.
 class TemporaryDirectory
 {
 public:
   TemporaryDirectory()
-    : path_(std::filesystem::temp_directory_path() / ("dune-ldg-ns-vtk-" + std::to_string(::getpid())))
   {
     std::filesystem::remove_all(path_);
     std::filesystem::create_directories(path_);
@@ -111,7 +108,7 @@ public:
   }
 
 private:
-  const std::filesystem::path path_;
+  const std::filesystem::path path_ = "vtk_time_series_output";
 }; // class TemporaryDirectory
 
 
