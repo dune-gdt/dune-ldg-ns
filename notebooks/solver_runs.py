@@ -1,0 +1,87 @@
+# This file is part of the dune-ldg-ns project:
+#   https://github.com/dune-gdt/dune-ldg-ns
+# License: Dual licensed as BSD 2-Clause License (http://opensource.org/licenses/BSD-2-Clause)
+#      or  GPL-2.0+ (http://opensource.org/licenses/gpl-license)
+#          with "runtime exception" (http://www.dune-project.org/license.html)
+# Authors:
+#   René Fritze (2026)
+"""Runs the solvers of this repository for the notebooks and keeps their results."""
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PASCAL = 1e-6  # (mm^2/s^2) * (kg/m^3) in Pa, the solvers divide pressure and traction by the density
+
+
+def find_solver(name):
+    """The executable: $LDG_NS_BIN_DIR, a build tree of this repository or the PATH."""
+    directories = [
+        os.environ.get("LDG_NS_BIN_DIR"),
+        ROOT / "build" / "release" / "src",
+        ROOT / "build-standalone",
+    ]
+    for directory in directories:
+        if directory and (Path(directory) / name).is_file():
+            return (Path(directory) / name).resolve()
+    if path := shutil.which(name):
+        return Path(path).resolve()
+    raise FileNotFoundError(
+        f"{name} not found: build this repository (see README.md) or set $LDG_NS_BIN_DIR"
+    )
+
+
+def _normalized(value):
+    """The same key for 1 and 1.0."""
+    if isinstance(value, dict):
+        return {str(key): _normalized(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_normalized(item) for item in value]
+    if isinstance(value, int) and not isinstance(value, bool):
+        return float(value)
+    return value
+
+
+def run_cached(solver, options, geometry, write_mesh, results, threads=1):
+    """Runs a solver in a directory of its own, or returns the directory of an identical earlier run.
+
+    solver is the name of the executable without "ldg_ns_", whose defaults are in src/<solver>.ini, options overrides them.
+    geometry describes the mesh that write_mesh(filename) creates. Returns the directory and what write_mesh returned.
+    """
+    executable = find_solver(f"ldg_ns_{solver}")
+    ini = ROOT / "src" / f"{solver}.ini"
+    key = {
+        "geometry": _normalized(geometry),
+        "options": _normalized(options),
+        # run again after changes of the solver
+        "solver": hashlib.sha256(executable.read_bytes()).hexdigest(),
+        "ini": hashlib.sha256(ini.read_bytes()).hexdigest(),
+    }
+    digest = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:16]
+    directory = Path(results).resolve() / f"{solver}-{digest}"
+    finished = directory / "finished.json"
+    if not finished.is_file():
+        shutil.rmtree(directory, ignore_errors=True)
+        directory.mkdir(parents=True)
+        mesh_info = write_mesh(directory / "mesh.msh")
+        command = [str(executable), str(ini), "-grid.filename", "mesh.msh"]
+        command += ["-output.name", "flow"]
+        for name, value in options.items():
+            command += [f"-{name}", str(value)]
+        with open(directory / "log.txt", "w") as log:
+            code = subprocess.run(
+                command,
+                cwd=directory,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env=os.environ | {"OPENBLAS_NUM_THREADS": str(threads)},
+            ).returncode
+        if code != 0:
+            tail = (directory / "log.txt").read_text()[-2000:]
+            raise RuntimeError(f"{' '.join(command)} failed:\n{tail}")
+        finished.write_text(json.dumps(key | {"mesh_info": mesh_info}))
+    return directory, json.loads(finished.read_text())["mesh_info"]

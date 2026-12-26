@@ -29,8 +29,11 @@ The formulation, algorithm, architecture, validation results and roadmap are in 
 
 ```
 dune/ldg-ns/        headers (integrands, operator, saddle point solver, time stepper, test cases, tools)
-test/               gtest binaries: fstheta_coefficients, kovasznay, taylor_green, extended_convergence (on demand)
-src/                examples: ldg_ns_taylor_green (+ taylor_green.ini), ldg_ns_dfg_cylinder (+ dfg_2d_2.ini, dfg_2d_3.ini)
+test/               gtest binaries: fstheta_coefficients, kovasznay, taylor_green, vessel, branched_vessel,
+                    extended_convergence (on demand)
+src/                examples: ldg_ns_taylor_green (+ taylor_green.ini), ldg_ns_dfg_cylinder (+ dfg_2d_2.ini, dfg_2d_3.ini),
+                    ldg_ns_vessel (+ vessel.ini), ldg_ns_branched_vessel (+ branched_vessel.ini)
+notebooks/          stented_artery.ipynb (2D), aortic_arch.ipynb (3D)
 grids/              dfg-cylinder-2d.geo (gmsh)
 .github/            CI workflows, pinned dune-gdt commit
 doc/design.md       design spec
@@ -140,6 +143,27 @@ $K=0.05$, and recovered pressure. It ran in 25 min on 1 core, with ≤ 8 Picard 
 Drag and Δp are already in the right range. Lift is far too small and too late, which is the known symptom of an
 under-resolved wake and a coarse $K$. These numbers are not a benchmark result. (This run used the code before the
 review fixes in §7 of the design doc: quadrature order of the $G_j$ volume term, and re-analysis in the sparse LU.)
+
+## Notebooks: blood flow
+
+* [`notebooks/stented_artery.ipynb`](notebooks/stented_artery.ipynb) compares the flow in a coronary artery with a plaque, in the same
+  artery with a stent and in a healthy one (planar model): pressure drop, velocity and wall shear stress, steady and pulsatile.
+* [`notebooks/aortic_arch.ipynb`](notebooks/aortic_arch.ipynb) computes one heartbeat in a 3D model of the aortic arch with the first part
+  of its three branches. The VTK output is visualized with pyvista.
+
+The results are stored in the notebooks, so they can be read without running them. To run them, build dune-gdt with the
+additional vcpkg feature `umfpack` (i.e. `-DVCPKG_MANIFEST_FEATURES="alberta;uggrid;umfpack;vtk"`) and then this module as described above.
+Without that feature, set `LDG_NS_LINEAR_SOLVER=sparselu` for the first notebook. The second one works, too, but factorizing the
+pressure matrix takes many minutes. Then:
+
+```bash
+cd notebooks
+pip install -r requirements.txt
+jupyter lab
+```
+
+The notebooks look for the executables in `build/release/src`. Set `LDG_NS_BIN_DIR` if they are somewhere else. pyvista needs OpenGL,
+on a machine without display install OSMesa or EGL (`libosmesa6` or `libegl1` on Debian and Ubuntu).
 
 ## License
 
