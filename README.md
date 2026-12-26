@@ -13,6 +13,7 @@ monolithic **fractional-step θ** time integrator. It is a DUNE module on top of
 * Test cases: Taylor–Green (2D, 3D), Kovasznay (2D steady), DFG 2D-2 / 2D-3.
 
 The formulation, algorithm, architecture, validation results and roadmap are in **[doc/design.md](doc/design.md)**.
+The design document and the notebooks are also online: **<https://dune-gdt.github.io/dune-ldg-ns/>**.
 
 ## Validation (summary)
 
@@ -37,6 +38,7 @@ notebooks/          stented_artery.ipynb (2D), aortic_arch.ipynb (3D)
 grids/              dfg-cylinder-2d.geo (gmsh)
 .github/            CI workflows, pinned dune-gdt commit
 doc/design.md       design spec
+docs/               Sphinx documentation (design spec and notebooks)
 dev/standalone/     standalone development build (no vcpkg), see below
 dev/tools/          dfg_mesh.py (crude DFG mesh without gmsh, smoke tests only)
 ```
@@ -84,9 +86,18 @@ them in CI, start the "Build and Test" workflow by hand and check `extended_test
 
 ## CI
 
-`.github/workflows/build.yml` runs the steps above and `pre-commit` on every pull request and push to `main`. Its
+`.github/workflows/build.yml` runs the steps above, `pre-commit` and the documentation build on every pull request and push to `main`. Its
 `CI gate` job is the one check that branch protection should require. To move to a newer dune-gdt, change
 `.github/dune-gdt-ref`.
+
+## Documentation
+
+```bash
+uv run --no-project --with-requirements docs/requirements.txt python -m sphinx -W -b html docs/source build/docs_html
+```
+
+This needs no DUNE installation. The notebooks are not executed, the pages show the results stored in them. After changes to the solver
+that affect these results, run the notebooks again. Pushes to `main` publish the pages on GitHub Pages.
 
 ## Standalone development build
 
