@@ -166,7 +166,8 @@ public:
     return last_picard_iterations_;
   }
 
-  /// \brief Whether the last Picard iteration (of a substep or a steady problem) reached the tolerance.
+  /// \brief Whether the Picard iteration reached the tolerance in the last call of step() (in all substeps),
+  ///        solve_substep() or solve_steady().
   bool last_picard_converged() const
   {
     return last_picard_converged_;
@@ -220,8 +221,12 @@ public:
   void step(const double K)
   {
     const double t_end = time_ + K;
-    for (const auto& substep : substeps(K))
+    bool converged = true;
+    for (const auto& substep : substeps(K)) {
       solve_substep(substep);
+      converged = converged && last_picard_converged_;
+    }
+    last_picard_converged_ = converged;
     time_ = t_end; // avoid round-off drift of the substep sum
   }
 

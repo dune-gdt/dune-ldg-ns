@@ -14,6 +14,7 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -152,6 +153,8 @@ GTEST_TEST(LscFgmres, is_invariant_to_scaling)
     EXPECT_EQ(solver.last_iterations(), iterations);
     EXPECT_LT((x_scaled / factor - x).norm(), 1e-8 * x.norm());
   }
+  typename Solver::VectorType x_invalid = Solver::VectorType::Constant(size, std::numeric_limits<double>::quiet_NaN());
+  EXPECT_THROW(solver.solve(K, rhs, x_invalid), Dune::MathError);
 }
 
 

@@ -140,7 +140,7 @@ void run(const ParameterTree& config)
   const size_t num_steps = t_end > 0. ? num_time_steps(t_end, dt) : 0;
   const bool stabilized = options.pressure_penalty > 0.; // there is no pressure recovery then
   for (size_t n = 1; n <= num_steps; ++n) {
-    stepper.step(dt);
+    checked_step(stepper, dt);
     write(stepper,
           stabilized ? stepper.pressure_multiplier() : stepper.recover_pressure(),
           vtk_every > 0 && n % vtk_every == 0);

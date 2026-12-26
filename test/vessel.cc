@@ -120,6 +120,36 @@ GTEST_TEST(Vessel, steady_solver_reports_convergence)
 }
 
 
+/// \brief A step fails if one of its substeps does, not only if the last one does.
+GTEST_TEST(Vessel, step_reports_convergence_of_all_substeps)
+{
+  const auto grid = XT::Grid::make_cube_grid<G>(
+      FieldVector<double, 2>(0.), FieldVector<double, 2>{2., 1.}, std::array<unsigned int, 2>{2, 1});
+  const auto grid_view = grid.leaf_view();
+  const VesselProblem<GV> problem(1., 2., 1., InflowWaveform{1.});
+  const LdgNavierStokesOperator<GV> op(grid_view, problem.boundary_info(), problem.viscosity());
+  bool only_an_early_substep_failed = false;
+  for (size_t max_iterations = 1; max_iterations <= 20; ++max_iterations) {
+    TimeStepperOptions options;
+    options.max_picard_iterations = max_iterations;
+    using Stepper = NavierStokesTimeStepper<GV>;
+    Stepper stepper(op, problem.force_function(), problem.dirichlet_function(), options);
+    Stepper reference(op, problem.force_function(), problem.dirichlet_function(), options);
+    bool all = true;
+    bool last = true;
+    for (const auto& substep : reference.substeps(0.1)) {
+      reference.solve_substep(substep);
+      last = reference.last_picard_converged();
+      all = all && last;
+    }
+    stepper.step(0.1);
+    EXPECT_EQ(stepper.last_picard_converged(), all) << max_iterations;
+    only_an_early_substep_failed |= last && !all;
+  }
+  EXPECT_TRUE(only_an_early_substep_failed);
+}
+
+
 int main(int argc, char** argv)
 {
   testing::InitGoogleTest(&argc, argv);

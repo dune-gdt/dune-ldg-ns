@@ -102,6 +102,17 @@ inline TimeStepperOptions read_time_stepper_options(const ParameterTree& config)
 }
 
 
+/// \brief A step of size dt, throws if the Picard iteration does not converge.
+template <class TimeStepper>
+void checked_step(TimeStepper& stepper, const double dt)
+{
+  stepper.step(dt);
+  DUNE_THROW_IF(!stepper.last_picard_converged(),
+                Dune::MathError,
+                "The Picard iteration did not converge in the step to t = " << stepper.time() << "!");
+}
+
+
 /// \brief Number of time steps of size dt to reach t_end, throws if t_end is not a multiple of dt.
 inline size_t num_time_steps(const double t_end, const double dt)
 {

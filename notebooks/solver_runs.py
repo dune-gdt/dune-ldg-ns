@@ -52,8 +52,10 @@ def _normalized(value):
 def _locked(filename):
     """Only one process or thread at a time, the others wait."""
     with open(filename, "w") as file:
-        fcntl.flock(file, fcntl.LOCK_EX)  # released when the file is closed
-        yield
+        fcntl.flock(
+            file, fcntl.LOCK_EX
+        )  # released when all processes that hold the file have closed it
+        yield file.fileno()
 
 
 def run_cached(solver, options, geometry, write_mesh, results, threads=1):
@@ -78,7 +80,7 @@ def run_cached(solver, options, geometry, write_mesh, results, threads=1):
     directory = Path(results).resolve() / f"{solver}-{digest}"
     finished = directory / "finished.json"
     directory.parent.mkdir(parents=True, exist_ok=True)
-    with _locked(directory.with_suffix(".lock")):
+    with _locked(directory.with_suffix(".lock")) as lock:
         if not finished.is_file():
             shutil.rmtree(directory, ignore_errors=True)
             directory.mkdir()
@@ -93,6 +95,7 @@ def run_cached(solver, options, geometry, write_mesh, results, threads=1):
                     stdout=log,
                     stderr=subprocess.STDOUT,
                     env=os.environ | {"OPENBLAS_NUM_THREADS": str(threads)},
+                    pass_fds=[lock],  # keeps the lock if only this process is killed
                 ).returncode
             if code != 0:
                 tail = (directory / "log.txt").read_text()[-2000:]

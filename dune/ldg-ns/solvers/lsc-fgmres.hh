@@ -99,8 +99,14 @@ public:
     last_iterations_ = 0;
     const double target = options_.tolerance * rhs.norm();
     const size_t m = options_.restart;
-    VectorType residual = rhs - apply(K, x);
-    double norm = residual.norm();
+    VectorType residual;
+    double norm = 0.;
+    const auto update_residual = [&]() {
+      residual = rhs - apply(K, x);
+      norm = residual.norm();
+      DUNE_THROW_IF(!std::isfinite(norm), Dune::MathError, "FGMRES broke down, the residual is not finite!");
+    };
+    update_residual();
     while (norm > target) {
       std::vector<VectorType> V = {residual / norm};
       std::vector<VectorType> Z;
@@ -140,9 +146,7 @@ public:
       const VectorType y = H.topLeftCorner(kk, kk).template triangularView<::Eigen::Upper>().solve(g.head(kk));
       for (size_t ii = 0; ii < kk; ++ii)
         x += y[ii] * Z[ii];
-      residual = rhs - apply(K, x);
-      norm = residual.norm();
-      DUNE_THROW_IF(!std::isfinite(norm), Dune::MathError, "FGMRES broke down, is the matrix singular?");
+      update_residual();
     }
   } // ... solve(...)
 

@@ -112,9 +112,11 @@ void run(const ParameterTree& config)
   const double dt = config.get<double>("timestepping.dt");
   const size_t num_steps = num_time_steps(config.get<double>("timestepping.t_end"), dt);
   const int every = config.get("output.every", 1);
-  DUNE_THROW_IF(every <= 0, Dune::RangeError, "output.every has to be positive!");
+  DUNE_THROW_IF(every <= 0 || static_cast<size_t>(every) > num_steps,
+                Dune::RangeError,
+                "output.every has to be between 1 and the number of time steps, " << num_steps << "!");
   for (size_t n = 1; n <= num_steps; ++n) {
-    stepper.step(dt);
+    checked_step(stepper, dt);
     const double t = stepper.time();
     logger.info() << "t = " << t << ": " << stepper.last_picard_iterations() << " Picard its, "
                   << stepper.last_linear_iterations() << " linear its" << std::endl;
