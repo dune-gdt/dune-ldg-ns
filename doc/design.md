@@ -265,7 +265,7 @@ dune/ldg-ns/
   timestepping/fractional-step-theta.hh  substeps, Picard, steady solver, projection, pressure recovery
   functionals/benchmark-quantities.hh    body_force (LDG flux), point_value
   testcases/{interface,taylor-green,kovasznay,dfg-cylinder,ethier-steinman,manufactured-outflow}.hh
-  tools/{block-inverse,boundary-info,errors,vtk-time-series}.hh
+  tools/{block-inverse,boundary-info,discontinuous-lagrange-data-collector,errors,vtk-time-series}.hh
 ```
 
 Design decisions:
@@ -386,6 +386,7 @@ non-convergence warning had an off-by-one. The Kovasznay and Taylor–Green tabl
 | dune-istl | 2.10 @ `21c67275b17e93918365177f93f42e4aaa9afd23` |
 | dune-localfunctions | 2.10 @ `149c7866a11cab6ae5602b50b9f815088daa7a49` |
 | dune-alugrid | 2.10 @ `bf551bd6740ba01d30feea9daaec4d77cdaed47c` |
+| dune-vtk | 2.10 @ `2d1ad28c71340f9399539e487eff32db2ff5cc6f` |
 | Eigen | 3.4 branch (dune-gdt pins 3.4.0#5 via vcpkg) |
 | oneTBB | v2021.13.0 |
 | Boost | 1.86.0 |

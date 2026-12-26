@@ -71,7 +71,7 @@ void run(const ParameterTree& config)
 
   // output
   const size_t vtk_every = config.get("output.vtk_every", 1);
-  VtkTimeSeries<GV> vtk(grid_view, config.get<std::string>("output.vtk_name", problem.name()));
+  VtkTimeSeries<GV> vtk(grid_view, config.get<std::string>("output.vtk_name", problem.name()), options.velocity_order);
   const auto u = problem.exact_velocity();
   const auto p = problem.exact_pressure();
   const auto u_function = problem.exact_velocity_function();
