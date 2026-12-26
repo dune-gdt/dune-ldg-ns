@@ -83,7 +83,7 @@ void run(const ParameterTree& config)
   const FieldVector<double, 2> a1{0.15, 0.2};
   const FieldVector<double, 2> a2{0.25, 0.2};
   const size_t vtk_every = config.get("output.vtk_every", 0);
-  VtkTimeSeries<GV> vtk(grid_view, config.get<std::string>("output.vtk_name", problem.name()));
+  VtkTimeSeries<GV> vtk(grid_view, config.get<std::string>("output.vtk_name", problem.name()), options.velocity_order);
   for (size_t n = 1; n <= num_steps; ++n) {
     stepper.step(K);
     const double t = stepper.time();

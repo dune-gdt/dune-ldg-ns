@@ -10,4 +10,4 @@
 Module: dune-ldg-ns
 Version: 0.1.0
 Maintainer: rene+anthropic@fritze.me
-Depends: dune-gdt
+Depends: dune-gdt dune-vtk (>= 2.10)

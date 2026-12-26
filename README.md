@@ -42,7 +42,7 @@ dev/tools/          dfg_mesh.py (crude DFG mesh without gmsh, smoke tests only)
 
 dune-gdt `main` builds with CMake presets and vcpkg (see its `AGENTS.md`). Build dune-gdt first, then point this module
 at that build tree and reuse dune-gdt's vcpkg installation. [`.github/dune-gdt-ref`](.github/dune-gdt-ref) holds the
-dune-gdt commit that CI builds against:
+dune-gdt commit that CI builds against. dune-gdt's optional feature `vtk` is required, it provides dune-vtk:
 
 ```bash
 git clone https://github.com/dune-gdt/dune-ldg-ns.git
@@ -51,7 +51,8 @@ git clone https://github.com/dune-gdt/dune-gdt.git
 # 1. dune-gdt
 cd dune-gdt
 git checkout "$(cat ../dune-ldg-ns/.github/dune-gdt-ref)"
-cmake --preset=release && cmake --build --preset=release -- -j"$(( $(nproc) - 1 ))"
+cmake --preset=release -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;vtk"
+cmake --build --preset=release -- -j"$(( $(nproc) - 1 ))"
 cd ..
 
 # 2. dune-ldg-ns
@@ -87,7 +88,7 @@ them in CI, start the "Build and Test" workflow by hand and check `extended_test
 ## Standalone development build
 
 `dev/standalone/CMakeLists.txt` compiles dune-xt's sources from a dune-gdt checkout into a static library. It links
-DUNE 2.10 core modules and dune-alugrid, oneTBB, Eigen 3.4, Boost 1.86 and googletest, all installed or checked out
+DUNE 2.10 core modules, dune-alugrid and dune-vtk, oneTBB, Eigen 3.4, Boost 1.86 and googletest, all installed or checked out
 by hand. `dev/standalone/config.h` replaces the generated `config.h`. The exact commits are listed in
 [doc/design.md §9](doc/design.md#9-pinned-versions).
 
@@ -111,6 +112,10 @@ narrowed with `DUNE_LDG_NS_TG_SCHEMES=fs-theta` and `DUNE_LDG_NS_TG_TIME_STEPS=0
 This computes the decaying 2D Taylor–Green vortex, prints the $L^2$ errors and writes the time series
 `taylor_green_2d.pvd`. Open it in ParaView to compare the fields `velocity` and `pressure` with the analytical solution
 in `velocity_exact` and `pressure_exact`.
+
+The files contain Lagrange cells of the velocity's polynomial order, so $u_h$ and $p_h$ are stored exactly (in single
+precision), including the jumps between the elements. ParaView splits such cells into linear pieces for
+drawing. Increase *Nonlinear Subdivision Level* in the properties of the data set if that is too coarse.
 
 ## DFG benchmarks
 

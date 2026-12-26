@@ -11,8 +11,8 @@
 # Standalone development build that bypasses dune-gdt's CMake/vcpkg machinery.
 #
 # This is how the module was developed and validated in an environment without access to vcpkg's download mirrors: -
-# DUNE core modules + dune-alugrid (2.10, commits pinned by the dune-gdt vcpkg registry) installed to DUNE_PREFIX, -
-# oneTBB installed to DUNE_PREFIX, - Boost headers (merged libs/*/include of the boost superproject) in
+# DUNE core modules + dune-alugrid + dune-vtk (2.10, commits pinned by the dune-gdt vcpkg registry) installed to
+# DUNE_PREFIX, - oneTBB installed to DUNE_PREFIX, - Boost headers (merged libs/*/include of the boost superproject) in
 # BOOST_INCLUDE_DIR and the boost sources in BOOST_SOURCE_DIR (filesystem, timer, chrono and atomic are compiled from
 # source here), - Eigen 3.4 in EIGEN3_INCLUDE_DIR, googletest sources in GTEST_SOURCE_DIR, - a dune-gdt checkout in
 # DUNE_GDT_SOURCE_DIR, whose dune/xt sources are compiled into a static "dunext". See README.md ("Standalone development
@@ -30,7 +30,7 @@ set(DUNE_GDT_SOURCE_DIR
     CACHE PATH "dune-gdt checkout")
 set(DUNE_PREFIX
     ""
-    CACHE PATH "install prefix of dune-{common,geometry,grid,istl,localfunctions,alugrid} and oneTBB")
+    CACHE PATH "install prefix of dune-{common,geometry,grid,istl,localfunctions,alugrid,vtk} and oneTBB")
 set(BOOST_INCLUDE_DIR
     ""
     CACHE PATH "merged boost headers")
@@ -91,6 +91,7 @@ target_include_directories(
 set(LDG_NS_LIBS
     ldg_ns_dunext
     ldg_ns_boost
+    ${DUNE_PREFIX}/lib/libdunevtk.a
     ${DUNE_PREFIX}/lib/libdunealugrid.a
     ${DUNE_PREFIX}/lib/libdunegrid.a
     ${DUNE_PREFIX}/lib/libdunegeometry.a
@@ -100,7 +101,7 @@ set(LDG_NS_LIBS
     z)
 
 enable_testing()
-foreach(test_name fstheta_coefficients kovasznay taylor_green)
+foreach(test_name fstheta_coefficients kovasznay taylor_green vtk_time_series)
   add_executable(test_${test_name} ${LDG_NS_SOURCE_DIR}/test/${test_name}.cc)
   target_link_libraries(test_${test_name} PRIVATE ${LDG_NS_LIBS} ldg_ns_gtest)
   set_target_properties(test_${test_name} PROPERTIES BUILD_RPATH ${DUNE_PREFIX}/lib)

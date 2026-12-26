@@ -133,7 +133,7 @@ jobs:
       with:
         path: .vcpkg-cache
         # change the suffix along with the vcpkg options of "Configure dune-gdt"
-        key: ${{ runner.os }}-vcpkg-${{ steps.pin.outputs.toolchain }}-${{ steps.pin.outputs.dune_gdt }}-shared-host
+        key: ${{ runner.os }}-vcpkg-${{ steps.pin.outputs.toolchain }}-${{ steps.pin.outputs.dune_gdt }}-shared-host-vtk
         restore-keys: |
           ${{ runner.os }}-vcpkg-${{ steps.pin.outputs.toolchain }}-
 
@@ -149,12 +149,12 @@ jobs:
       id: configure_dune_gdt
       # With vcpkg's default host triplet (x64-linux), openblas, suitesparse-graphblas and gmp are built a second time as
       # their own host tools, which takes 10 minutes. Scanning for C++20 modules is wasted work, there are none. UMFPACK
-      # is optional in dune-gdt, "alberta;uggrid" are the features its preset enables.
+      # and dune-vtk are optional in dune-gdt, "alberta;uggrid" are the features its preset enables.
       working-directory: dune-gdt
       run: |
         ccache --zero-stats
         cmake --preset=release -DVCPKG_HOST_TRIPLET=x64-linux-shared -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
-          -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;umfpack" -DCMAKE_CXX_FLAGS="${ARCH_FLAGS}"
+          -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;umfpack;vtk" -DCMAKE_CXX_FLAGS="${ARCH_FLAGS}"
 
     - name: Save vcpkg binary cache
       # right away, so that a failure further down does not cost the dependency build again
