@@ -1,0 +1,9 @@
+# The environment of the documentation build. Its versions are locked in uv.lock, "uv lock --upgrade" updates them.
+[project]
+name = "dune-ldg-ns-docs"
+version = "0"
+requires-python = ">=3.12"
+dependencies = ["furo", "myst-nb", "sphinx"]
+
+[tool.uv]
+package = false

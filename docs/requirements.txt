@@ -1,3 +1,0 @@
-furo
-myst-nb
-sphinx

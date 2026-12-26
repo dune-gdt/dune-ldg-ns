@@ -93,7 +93,7 @@ them in CI, start the "Build and Test" workflow by hand and check `extended_test
 ## Documentation
 
 ```bash
-uv run --no-project --with-requirements docs/requirements.txt python -m sphinx -W -b html docs/source build/docs_html
+uv run --project docs python -m sphinx -W -b html docs/source build/docs_html
 ```
 
 This needs no DUNE installation. The notebooks are not executed, the pages show the results stored in them. After changes to the solver

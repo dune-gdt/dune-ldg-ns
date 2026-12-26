@@ -14,3 +14,15 @@ updates:
     github-actions-dependencies:
       patterns:
       - "*"
+- package-ecosystem: uv
+  directory: /docs
+  schedule:
+    interval: weekly
+  cooldown:
+    default-days: 7
+  commit-message:
+    prefix: ':arrow_up:'
+  groups:
+    docs-dependencies:
+      patterns:
+      - "*"

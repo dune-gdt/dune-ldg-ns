@@ -227,8 +227,9 @@ jobs:
         enable-cache: false
     - name: Build docs
       # Needs neither dune-gdt nor its wheels: the notebooks are not executed, the pages show the results stored in them.
+      # Locked versions and no source distributions, because the result gets published.
       run: >-
-        uv run --no-project --with-requirements docs/requirements.txt python -m sphinx -W --keep-going -b html docs/source build/docs_html
+        uv run --project docs --locked --no-build python -m sphinx -W --keep-going -b html docs/source build/docs_html
     - name: Upload docs
       # for the deployment below, on pull requests as a preview
       uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
