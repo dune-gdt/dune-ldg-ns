@@ -1,5 +1,5 @@
 # Each test is a plain gtest binary with its own main (MPIHelper + TimedLogger).
-foreach(binary fstheta_coefficients kovasznay taylor_green vtk_time_series)
+foreach(binary branched_vessel fstheta_coefficients kovasznay taylor_green vessel vtk_time_series)
   add_executable(test_${binary} ${binary}.cc)
   target_link_libraries(test_${binary} PRIVATE ${DUNE_LIBS} GTest::gtest)
 endforeach()
@@ -9,9 +9,18 @@ endforeach()
 add_test(NAME fstheta_coefficients COMMAND test_fstheta_coefficients)
 add_test(NAME kovasznay_q1 COMMAND test_kovasznay --gtest_filter=LDG/KovasznayTest.*/0)
 add_test(NAME kovasznay_q2 COMMAND test_kovasznay --gtest_filter=LDG/KovasznayTest.*/1)
+add_test(NAME branched_vessel COMMAND test_branched_vessel)
+add_test(NAME vessel COMMAND test_vessel)
 add_test(NAME vtk_time_series COMMAND test_vtk_time_series)
 add_test(NAME taylor_green_3d COMMAND test_taylor_green --gtest_filter=TaylorGreen3d.*)
-set(_ldg_ns_tests fstheta_coefficients vtk_time_series kovasznay_q1 kovasznay_q2 taylor_green_3d)
+set(_ldg_ns_tests
+    branched_vessel
+    fstheta_coefficients
+    vessel
+    vtk_time_series
+    kovasznay_q1
+    kovasznay_q2
+    taylor_green_3d)
 foreach(scheme fs-theta crank-nicolson backward-euler)
   add_test(NAME taylor_green_2d_${scheme} COMMAND test_taylor_green --gtest_filter=TaylorGreen2d.*)
   set_property(TEST taylor_green_2d_${scheme} PROPERTY ENVIRONMENT DUNE_LDG_NS_TG_SCHEMES=${scheme})

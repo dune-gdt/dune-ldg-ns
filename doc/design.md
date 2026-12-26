@@ -178,7 +178,23 @@ $\begin{bmatrix} I_d\otimes(aM+c(A_\text{visc}+T)) & \tau B^\top & 0\\ \tau B & 
 ($q_k=\int_\Omega\psi_k$, only with the mean-pressure constraint)
 is assembled from triplets. It is factorized with Eigen `SparseLU` (the symbolic analysis is reused while the sparsity
 pattern is unchanged, i.e. across Picard iterations and substeps, and redone otherwise)
-or UMFPACK if available. This is fine for 2D and small 3D problems. For 3D, see §8.
+or UMFPACK if available. This is fine for 2D and small 3D problems.
+
+For time-dependent 3D problems, `linear_solver = fgmres` (`LscFgmres`) solves the same system iteratively without assembling
+it. With $K=aM+c(A_\text{visc}+T)$, the unknowns $(u,q=\tau\lambda)$ and the right preconditioner
+
+$$
+\begin{bmatrix} I_d\otimes\tilde K & B^\top\\ 0 & -\tilde S\end{bmatrix},\qquad
+\tilde S^{-1}=S_0^{-1}\Big(\sum_j B_jM^{-1}KM^{-1}B_j^\top\Big)S_0^{-1},\quad S_0=\sum_j B_jM^{-1}B_j^\top
+$$
+
+$\tilde S$ is the least-squares commutator (BFBt) approximation of the Schur complement $\sum_jB_jK^{-1}B_j^\top$ (Elman, Silvester,
+Wathen). It is exact for $K=aM$, includes the convection and needs no further parameters. $S_0$ is factorized once (CHOLMOD
+if available, otherwise Eigen's much slower `SimplicialLDLT`). $\tilde K^{-1}$ is BiCGSTAB with the inverted element blocks of $K$
+and a tolerance of $10^{-2}$, for the $d$ components in parallel. In the aortic arch (18 248 tetrahedra, $P_2/P_1$, 620 000
+unknowns, $K=0.02$ s, first time step), it took 7–8 iterations to reduce the residual to $10^{-5}$ in the first Picard iteration of a substep and 2–3
+in the second one, which starts from the solution of the first. Limits: $S_0$ has to be regular (outflow boundary, no pressure
+stabilization), and the inner BiCGSTAB relies on the mass matrix (no steady problems, moderate Courant numbers).
 
 ## 5. Validation cases
 
@@ -253,6 +269,21 @@ too. They have the label `dune-ldg-ns-extended` and the CTest configuration `Ext
 presets, or in CI by starting the "Build and Test" workflow by hand with `extended_tests` checked. As nothing builds
 them regularly, API changes can break them unnoticed.
 
+### 5.5 Flow in a vessel
+
+`VesselProblem` is a planar channel with walls of arbitrary shape, which the mesh defines: parabolic inflow with a periodic mean
+velocity $U(t)$ (Fourier series), no-slip walls and do-nothing outflow. `test/vessel.cc` checks the straight channel, where the
+Poiseuille flow lies in the discrete spaces: velocity, pressure and the traction on every wall face (`boundary_tractions`) are
+exact up to the tolerance of the solver. `notebooks/stented_artery.ipynb` applies it to an artery with and without a stent. The wall shear
+stress is the tangential part of the LDG traction, i.e. of the same flux as in `body_force`.
+
+### 5.6 Branched 3D vessel
+
+`BranchedVesselProblem` is a 3D vessel with planar circular openings. The flow rate $Q(t)$ enters at the inlet, prescribed shares
+of it leave through some of the openings and the rest through do-nothing outflows. The profile at the prescribed openings is
+$\tfrac{n+2}{n}(1-(r/R)^n)$ times the mean velocity. `test/branched_vessel.cc` checks the prescribed flow rates and compares the
+iterative solver (§4.4) with the direct one. `notebooks/aortic_arch.ipynb` applies it to the aortic arch.
+
 ## 6. Architecture (mapping to dune-gdt)
 
 ```
@@ -261,10 +292,12 @@ dune/ldg-ns/
   local/integrands/convection.hh   Oseen convection integrands (element, inner face, boundary, boundary data)
   operators/ldg-navier-stokes.hh   LdgNavierStokesOperator: spaces, assembly (BilinearForm + MatrixOperator +
                                    VectorFunctional, grid walks with ApplyOn filters), data vectors, residual
-  solvers/saddle-point.hh          monolithic block matrix + SparseLU/UMFPACK
+  solvers/saddle-point.hh          monolithic block matrix + SparseLU/UMFPACK, or LscFgmres
+  solvers/lsc-fgmres.hh            block-preconditioned FGMRES for time-dependent 3D problems
   timestepping/fractional-step-theta.hh  substeps, Picard, steady solver, projection, pressure recovery
-  functionals/benchmark-quantities.hh    body_force (LDG flux), point_value
-  testcases/{interface,taylor-green,kovasznay,dfg-cylinder,ethier-steinman,manufactured-outflow}.hh
+  functionals/benchmark-quantities.hh    boundary_tractions, body_force (LDG flux), point_value
+  testcases/{interface,taylor-green,kovasznay,dfg-cylinder,ethier-steinman,manufactured-outflow,
+            vessel,branched-vessel}.hh
   tools/{block-inverse,boundary-info,discontinuous-lagrange-data-collector,errors,vtk-time-series}.hh
 ```
 
@@ -364,10 +397,8 @@ non-convergence warning had an off-by-one. The Kovasznay and Taylor–Green tabl
    on the cylinder.
 2. **Curved boundary** for the cylinder (isoparametric $P_2$ geometry via dune-curvedgrid or ALUGrid with a
    projection). Otherwise, $c_D$ is limited by the polygonal geometry error.
-3. **Iterative solver for 3D**: FGMRES (dune-istl) with a block-triangular preconditioner. Use AMG on the velocity
-   block ($aM+c(A+T)$, per component) and a pressure Schur approximation
-   $S^{-1}\approx c\,M_p^{-1}+a\,(BM^{-1}B^\top)^{-1}$ (Cahouet–Chabard type, also valid for the Oseen case at
-   moderate Re).
+3. **Iterative solver for 3D**: `LscFgmres` (§4.4) covers time-dependent problems with outflow. Open: steady and pure Dirichlet
+   problems, a multigrid method instead of the factorization of $S_0$ and of BiCGSTAB for large time steps.
 4. **Newton linearization** (Jacobian of $T(u)u$) with a Picard warm start.
 5. **Performance**: $T(w)$ is re-assembled through a full grid walk in every Picard step. Instead, assemble into a fixed
    pattern and reuse the `MatrixOperator` (`matrixoperator.scaling`), and use TBB walks (`use_tbb`).
@@ -397,6 +428,8 @@ non-convergence warning had an off-by-one. The Kovasznay and Taylor–Green tabl
 
 * B. Cockburn, G. Kanschat, D. Schötzau, *The local discontinuous Galerkin method for the Oseen equations*,
   Math. Comp. 73 (2004) 569–593.
+* H. Elman, D. Silvester, A. Wathen, *Finite Elements and Fast Iterative Solvers*, 2nd ed., Oxford University Press 2014
+  (least-squares commutator preconditioner).
 * B. Cockburn, G. Kanschat, D. Schötzau, *A locally conservative LDG method for the incompressible Navier–Stokes
   equations*, Math. Comp. 74 (2005) 1067–1095.
 * D. A. Di Pietro, A. Ern, *Mathematical Aspects of Discontinuous Galerkin Methods*, Springer 2012, Ch. 6.

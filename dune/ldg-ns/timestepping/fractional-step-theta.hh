@@ -130,7 +130,11 @@ public:
     , force_(force)
     , dirichlet_(dirichlet)
     , options_(options)
-    , solver_(op_.divergences(), op_.pressure_stabilization(), op_.pressure_basis_integrals(), options_.linear_solver)
+    , solver_(op_.divergences(),
+              op_.pressure_stabilization(),
+              op_.pressure_basis_integrals(),
+              op_.inverse_mass(),
+              options_.linear_solver)
     , logger_(XT::Common::TimedLogger().get("NavierStokes::TimeStepper"))
     , time_(0.)
     , velocity_(DenseVectorType::Zero(op_.num_velocity_dofs()))
@@ -160,6 +164,12 @@ public:
   size_t last_picard_iterations() const
   {
     return last_picard_iterations_;
+  }
+
+  /// \brief Iterations of the last linear solve, 0 for the direct solvers.
+  size_t last_linear_iterations() const
+  {
+    return solver_.last_iterations();
   }
 
   void initialize(const DenseVectorType& velocity, const double t0)

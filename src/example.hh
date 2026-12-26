@@ -17,6 +17,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <exception>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <string>
 
@@ -61,6 +63,17 @@ int run_example(int argc, char** argv, const Run& run)
 } // ... run_example(...)
 
 
+/// \brief Opens a file for writing, errors throw.
+inline std::ofstream open_csv(const std::string& filename)
+{
+  std::ofstream file;
+  file.exceptions(std::ios_base::badbit | std::ios_base::failbit);
+  file.open(filename);
+  file << std::setprecision(10);
+  return file;
+}
+
+
 /// \brief The [discretization] section.
 template <size_t d>
 LdgOptions<d> read_ldg_options(const ParameterTree& config)
@@ -84,6 +97,7 @@ inline TimeStepperOptions read_time_stepper_options(const ParameterTree& config)
   options.picard_tolerance = config.get("timestepping.picard_tolerance", 1e-8);
   options.max_picard_iterations = config.get("timestepping.max_picard_iterations", 30);
   options.linear_solver.type = config.get<std::string>("timestepping.linear_solver", "sparselu");
+  options.linear_solver.tolerance = config.get("timestepping.linear_tolerance", 1e-8);
   return options;
 }
 

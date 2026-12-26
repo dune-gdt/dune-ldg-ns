@@ -1,8 +1,8 @@
-foreach(example dfg_cylinder taylor_green)
+foreach(example branched_vessel dfg_cylinder taylor_green vessel)
   add_executable(ldg_ns_${example} ${example}.cc)
   target_link_libraries(ldg_ns_${example} PRIVATE ${DUNE_LIBS})
 endforeach()
-dune_symlink_to_source_files(FILES dfg_2d_2.ini dfg_2d_3.ini taylor_green.ini)
+dune_symlink_to_source_files(FILES branched_vessel.ini dfg_2d_2.ini dfg_2d_3.ini taylor_green.ini vessel.ini)
 
 # A short run on a coarse grid, to keep the example and its VTK output working.
 add_test(NAME example_taylor_green COMMAND ldg_ns_taylor_green taylor_green.ini -grid.num_elements 4 -timestepping.dt
