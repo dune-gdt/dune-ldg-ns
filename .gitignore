@@ -70,8 +70,10 @@ Testing/
 
 # output of the notebooks
 notebooks/results/
+notebooks/scenes/*.html
 __pycache__/
 .ipynb_checkpoints/
 
 # documentation, build/ is ignored above
+docs/source/_extra/
 docs/source/notebooks/

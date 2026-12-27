@@ -2,6 +2,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from trame_vtk.tools.vtksz2html import embed_data_to_viewer_file
+
 this_dir = Path(__file__).resolve().parent
 repo_root = this_dir.parent.parent
 
@@ -11,6 +13,15 @@ sys.path.insert(0, str(this_dir / "_ext"))
 (this_dir / "notebooks").mkdir(exist_ok=True)
 for notebook in (repo_root / "notebooks").glob("*.ipynb"):
     shutil.copy2(notebook, this_dir / "notebooks")
+
+# The interactive 3D scenes, see notebooks/interactive.py. The pages are copied as they are.
+html_extra_path = ["_extra"]
+scenes = this_dir / "_extra" / "notebooks" / "scenes"
+scenes.mkdir(parents=True, exist_ok=True)
+for scene in (repo_root / "notebooks" / "scenes").glob("*.vtksz"):
+    embed_data_to_viewer_file(
+        scene.read_bytes(), scenes / scene.with_suffix(".html").name
+    )
 
 project = "dune-ldg-ns"
 

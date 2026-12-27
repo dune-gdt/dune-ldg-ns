@@ -6,3 +6,5 @@ numpy
 pandas
 pyvista
 scipy
+trame-pyvista
+trame-vtk
