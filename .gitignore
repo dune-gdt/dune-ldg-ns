@@ -72,3 +72,6 @@ Testing/
 notebooks/results/
 __pycache__/
 .ipynb_checkpoints/
+
+# documentation, build/ is ignored above
+docs/source/notebooks/

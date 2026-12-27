@@ -45,6 +45,7 @@ jobs:
           code:
             - '**'
             - '!**/*.md'
+            - '!docs/**'
 
   pre-commit:
     name: pre-commit
@@ -64,7 +65,7 @@ jobs:
   build:
     name: Build on Linux (release)
     needs: [changes]
-    # Only pull requests that touch nothing but Markdown files skip the build. It runs if the detection itself fails.
+    # Only pull requests that touch nothing but Markdown files and docs/ skip the build. It runs if the detection itself fails.
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-26.04
     # Without a vcpkg cache, configuring dune-gdt takes about 40 minutes.
@@ -212,28 +213,72 @@ jobs:
           dune-gdt/build/*/vcpkg-*.log
           dune-gdt/.vcpkg-root/buildtrees/*/*.log
 
+  docs:
+    name: Build docs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: false
+    - name: Build docs
+      # Needs neither dune-gdt nor its wheels: the notebooks are not executed, the pages show the results stored in them.
+      # Locked versions and no source distributions, because the result gets published.
+      run: >-
+        uv run --project docs --locked --no-build python -m sphinx -W --keep-going -b html docs/source build/docs_html
+    - name: Upload docs
+      # for the deployment below, on pull requests as a preview
+      uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      with:
+        path: build/docs_html
+
+  deploy-docs:
+    name: Deploy docs to GitHub Pages
+    needs: [docs]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+    - name: Deploy to GitHub Pages
+      id: deployment
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
   # The single check that branch protection should require.
   ci-gate:
     name: CI gate
     runs-on: ubuntu-26.04
     permissions: {}
     if: always()
-    needs: [changes, pre-commit, build]
+    needs: [changes, pre-commit, build, docs]
     steps:
     - name: Decide gate result
       env:
         CODE: ${{ needs.changes.outputs.code }}
         PRE_COMMIT: ${{ needs.pre-commit.result }}
         BUILD: ${{ needs.build.result }}
+        DOCS: ${{ needs.docs.result }}
         EVENT: ${{ github.event_name }}
       run: |
-        echo "code changes: ${CODE:-unknown}, pre-commit: ${PRE_COMMIT}, build: ${BUILD}"
+        echo "code changes: ${CODE:-unknown}, pre-commit: ${PRE_COMMIT}, build: ${BUILD}, docs: ${DOCS}"
         # only pull requests without code changes may skip the build
         expected_build=success
         if [[ "${EVENT}" == "pull_request" && "${CODE}" == "false" ]]; then
           expected_build=skipped
         fi
-        if [[ "${PRE_COMMIT}" != "success" || "${BUILD}" != "${expected_build}" ]]; then
+        if [[ "${PRE_COMMIT}" != "success" || "${DOCS}" != "success" || "${BUILD}" != "${expected_build}" ]]; then
           echo "::error::a required job did not succeed"
           exit 1
         fi

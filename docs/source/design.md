@@ -1,0 +1,2 @@
+```{include} ../../doc/design.md
+```
