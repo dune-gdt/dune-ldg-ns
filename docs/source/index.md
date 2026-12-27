@@ -8,7 +8,8 @@ local discontinuous Galerkin (LDG) discretization with a monolithic fractional-s
 The notebooks show what it can do:
 
 * [](notebooks/stented_artery.ipynb): pressure drop, velocity and wall shear stress in a coronary artery (2D).
-* [](notebooks/aortic_arch.ipynb): one heartbeat in the aortic arch and its branches (3D).
+* [](notebooks/aortic_arch.ipynb): one heartbeat in the aortic arch and its branches (3D), with
+  interactive views.
 
 The [design document](design.md) describes the discretization, the solvers and the validation.
 

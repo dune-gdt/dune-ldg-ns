@@ -160,7 +160,8 @@ review fixes in §7 of the design doc: quadrature order of the $G_j$ volume term
 * [`notebooks/stented_artery.ipynb`](notebooks/stented_artery.ipynb) compares the flow in a coronary artery with a plaque, in the same
   artery with a stent and in a healthy one (planar model): pressure drop, velocity and wall shear stress, steady and pulsatile.
 * [`notebooks/aortic_arch.ipynb`](notebooks/aortic_arch.ipynb) computes one heartbeat in a 3D model of the aortic arch with the first part
-  of its three branches. The VTK output is visualized with pyvista.
+  of its three branches. The VTK output is visualized with pyvista, also with
+  [3D views to rotate in the browser](https://dune-gdt.github.io/dune-ldg-ns/notebooks/aortic_arch.html).
 
 The results are stored in the notebooks, so they can be read without running them. To run them, build dune-gdt with the
 additional vcpkg feature `umfpack` (i.e. `-DVCPKG_MANIFEST_FEATURES="alberta;uggrid;umfpack;vtk"`) and then this module as described above.
