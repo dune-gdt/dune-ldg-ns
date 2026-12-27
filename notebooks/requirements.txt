@@ -4,7 +4,5 @@ jupyterlab
 matplotlib
 numpy
 pandas
-pyvista
+pyvista[jupyter]
 scipy
-trame-pyvista
-trame-vtk

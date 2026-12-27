@@ -3,7 +3,7 @@
 name = "dune-ldg-ns-docs"
 version = "0"
 requires-python = ">=3.12"
-dependencies = ["furo", "myst-nb", "sphinx", "trame-vtk"]
+dependencies = ["furo", "myst-nb", "sphinx"]
 
 [tool.uv]
 package = false
